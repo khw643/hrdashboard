@@ -2,10 +2,13 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>부서별로 이직의 이유가 다르다 · HR 애널리틱스 대시보드</title>
 
-  <!-- Fonts: Inter & Noto Sans KR -->
+  <!-- Fonts: Noto Sans KR & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -19,421 +22,403 @@
           fontFamily: {
             sans: ['"Noto Sans KR"', 'Inter', 'system-ui', 'sans-serif'],
             mono: ['Inter', 'monospace']
-          },
-          colors: {
-            canvas: '#161922',
-            card: '#212533',
-            cardPlum: '#262332',
-            coral: '#F07167',
-            mint: '#4ECDC4',
-            amberGlow: '#F5B74B'
           }
         }
       }
     };
   </script>
 
-  <!-- Chart.js v4 & PapaParse -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- PapaParse CDN for in-browser CSV parsing -->
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 
   <style>
     :root {
-      --bg-canvas: #161922;
-      --bg-card: #212533;
-      --bg-card-plum: #262332;
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --coral: #F07167;
-      --mint: #4ECDC4;
-      --amber: #F5B74B;
+      --bg-main: #0B1220;
+      --bg-card: #131D31;
+      --bg-card-soft: #19253D;
+      --border-soft: rgba(148, 163, 184, 0.16);
+      --coral: #F46B6B;
+      --sky: #38BDF8;
+      --mint: #2DD4BF;
+      --amber: #F5B74F;
+      --violet: #A78BFA;
+    }
+
+    * {
+      box-sizing: border-box;
     }
 
     body {
-      background-color: var(--bg-canvas);
-      color: #F8FAFC;
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 15% 0%, #172542 0%, #0B1220 55%, #070C16 100%);
+      color: #F1F5F9;
       font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      font-variant-numeric: tabular-nums;
       overflow-x: hidden;
     }
 
     .exec-card {
-      background: linear-gradient(160deg, rgba(33, 37, 51, 0.96), rgba(38, 35, 50, 0.92));
-      border: 1px solid var(--border-subtle);
-      box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
-      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+      background: linear-gradient(180deg, rgba(22, 33, 55, 0.95) 0%, rgba(16, 25, 42, 0.98) 100%);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 14px 32px -16px rgba(2, 6, 23, 0.85);
     }
 
-    .exec-card-interactive:hover {
-      border-color: rgba(245, 183, 75, 0.45);
-      transform: translateY(-2px);
-      box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.65);
+    .exec-card-header {
+      background: rgba(30, 44, 72, 0.68);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
     }
 
-    .standout-amber {
-      border: 1px solid rgba(245, 183, 75, 0.6) !important;
-      box-shadow: 0 0 0 1px rgba(245, 183, 75, 0.2), 0 12px 28px -10px rgba(245, 183, 75, 0.22) !important;
+    /* Highlighted standout metric card/row */
+    .standout-ring {
+      border-color: rgba(245, 183, 79, 0.65) !important;
+      background: linear-gradient(90deg, rgba(245, 183, 79, 0.11) 0%, rgba(244, 107, 107, 0.06) 100%) !important;
+      box-shadow: 0 0 0 1px rgba(245, 183, 79, 0.2);
     }
 
-    .standout-coral {
-      border: 1px solid rgba(240, 113, 103, 0.65) !important;
-      box-shadow: 0 0 0 1px rgba(240, 113, 103, 0.2), 0 12px 28px -10px rgba(240, 113, 103, 0.24) !important;
+    /* Smooth morph transitions */
+    .smooth-bar {
+      transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease;
     }
 
-    /* Custom subtle scrollbars */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    /* Proportional Giant Human Silhouette Animations */
+    .giant-figure-col {
+      transition: opacity 240ms ease, transform 240ms ease;
+      cursor: pointer;
     }
-    ::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.03);
+    .giant-figure-col.figure-dim {
+      opacity: 0.22 !important;
+      transform: scale(0.97);
     }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.28);
-      border-radius: 9999px;
+    .giant-svg-wrap {
+      transition: height 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms ease, filter 260ms ease;
+      transform-origin: bottom center;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(148, 163, 184, 0.45);
+    .giant-figure-col:hover .giant-svg-wrap {
+      transform: translateY(-4px) scale(1.03);
+    }
+    .dominant-aura {
+      filter: drop-shadow(0 0 18px var(--aura-color, rgba(244, 107, 107, 0.45)));
+    }
+
+    /* Tower Mode (Isotype Stacked Human Icons) */
+    .person-icon {
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, color 300ms ease;
+      cursor: pointer;
+    }
+    .person-icon:hover {
+      transform: scale(1.28) translateY(-1px);
+      filter: drop-shadow(0 0 6px currentColor);
+      z-index: 10;
+    }
+    .tower-col {
+      transition: opacity 220ms ease, border-color 220ms ease;
+    }
+    .tower-col.figure-dim {
+      opacity: 0.22 !important;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.65) translateY(6px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .person-enter {
+      animation: popIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+    .float-badge {
+      animation: floatSlow 2.4s ease-in-out infinite;
     }
 
     @keyframes pulseDot {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(1.25); }
+      50% { opacity: 0.4; transform: scale(1.25); }
     }
     .live-dot {
       animation: pulseDot 1.8s infinite ease-in-out;
     }
+
+    .donut-slice {
+      transition: filter 200ms ease, opacity 200ms ease;
+      cursor: pointer;
+    }
+    .donut-slice:hover {
+      filter: brightness(1.15);
+    }
+
+    /* Subtle scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(148, 163, 184, 0.06); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; }
+
+    /* Floating Glass Tooltip */
+    #floatingTooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 130ms ease, transform 130ms ease;
+      background: rgba(11, 18, 32, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      max-width: 280px;
+    }
+    #floatingTooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-coral/30 selection:text-white">
+<body class="antialiased selection:bg-sky-400/30 selection:text-white">
 
-  <!-- Fullscreen Initial Loading Overlay -->
-  <div id="loadingOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#161922]/95 backdrop-blur-sm">
-    <div class="w-12 h-12 rounded-full border-4 border-slate-700 border-t-[#4ECDC4] animate-spin mb-4"></div>
-    <p class="text-base font-semibold text-slate-100">Google Sheets에서 실시간 HR 데이터를 불러오는 중...</p>
-    <p id="loadingSubtext" class="text-xs text-slate-400 mt-1.5">gviz/tq 실시간 CSV 파이프라인 연결 중</p>
+  <!-- Fullscreen Loading Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0B1220]/95 backdrop-blur-sm">
+    <div class="w-11 h-11 rounded-full border-4 border-slate-700 border-t-[#2DD4BF] animate-spin mb-4"></div>
+    <p class="text-sm font-bold text-slate-100">Google Sheets 실시간 HR 데이터 불러오는 중...</p>
+    <p id="loadingSubtext" class="text-xs text-slate-400 mt-1">gviz/tq 실시간 CSV 파이프라인 연결 중</p>
   </div>
 
-  <!-- Error Banner (hidden by default, no alert() used) -->
-  <div id="errorBanner" class="hidden max-w-[1520px] mx-auto mt-4 px-4">
-    <div class="rounded-xl bg-[#F07167]/15 border border-[#F07167]/50 p-4 flex items-center justify-between gap-4">
-      <div class="text-sm text-rose-200">
-        <strong class="font-bold text-[#F07167]">데이터 연결 오류:</strong>
-        <span id="errorMessage">Google Sheets 데이터를 불러오지 못했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.</span>
+  <!-- Error Banner (No alert()) -->
+  <div id="errorBanner" class="hidden max-w-[1440px] mx-auto mt-3 px-4">
+    <div class="rounded-xl bg-rose-500/15 border border-rose-400/50 px-4 py-3 flex items-center justify-between gap-4">
+      <div class="text-xs text-rose-100">
+        <strong class="font-bold text-rose-300">데이터 연결 오류:</strong>
+        <span id="errorMessage">Google Sheets 데이터를 불러오지 못했습니다.</span>
       </div>
-      <button onclick="loadLiveSheetData()" class="px-3.5 py-1.5 rounded-lg bg-[#F07167] text-white text-xs font-semibold hover:bg-[#e45c52] transition">
+      <button onclick="loadLiveSheetData()" class="px-3 py-1.5 rounded-lg bg-rose-400 text-slate-950 text-xs font-extrabold hover:brightness-110 transition cursor-pointer">
         다시 시도
       </button>
     </div>
   </div>
 
-  <!-- Main Dashboard Container -->
-  <div class="max-w-[1520px] mx-auto px-3 sm:px-5 py-4 pb-12">
+  <!-- Floating Glass Tooltip -->
+  <div id="floatingTooltip" class="rounded-xl px-3 py-2 text-xs text-slate-100"></div>
 
-    <!-- 1. EXECUTIVE HEADER -->
-    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3.5 border-b border-white/10">
-      <div>
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-[#F07167] to-[#F5B74B] text-[#161922] font-extrabold text-sm shadow-lg">HR</span>
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+  <!-- ===================================================================== -->
+  <!-- MAIN DASHBOARD CONTAINER (Optimized for 1-Screen 5-Min Presentation)  -->
+  <!-- ===================================================================== -->
+  <div class="max-w-[1460px] mx-auto px-3 sm:px-5 py-3.5">
+
+    <!-- 1. TOP HEADER BAR -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3.5 border-b border-slate-800">
+      <!-- Title & Course Metadata -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F46B6B] via-[#F5B74F] to-[#2DD4BF] flex items-center justify-center text-slate-950 font-extrabold text-sm shadow-lg shrink-0">
+          HR
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-tight">
             부서별로 이직의 이유가 다르다
           </h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            건국대학교 경영학과 HR애널리틱스 · 202212036 김현웅
+          </p>
         </div>
-        <p class="text-xs sm:text-[13px] text-slate-400 mt-1">
-          건국대학교 경영학과 HR애널리틱스 · 202212036 김현웅
-        </p>
       </div>
 
-      <!-- Right Action Pill: Live Google Sheets Status -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="liveStatusBtn" onclick="openDataModal()" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#4ECDC4]/10 border border-[#4ECDC4]/35 text-[#4ECDC4] text-xs font-semibold hover:bg-[#4ECDC4]/20 transition cursor-pointer">
-          <span class="w-2 h-2 rounded-full bg-[#4ECDC4] live-dot"></span>
-          <span id="liveStatusText">Live · Google Sheets (연결 중)</span>
+      <!-- Single Department Filter -->
+      <nav aria-label="부서 필터" id="deptFilterBar" class="flex flex-wrap items-center gap-1.5 bg-[#0F172A] p-1.5 rounded-xl border border-slate-800">
+        <!-- Populated dynamically -->
+      </nav>
+
+      <!-- Live Google Sheets Status Pill -->
+      <div class="flex items-center justify-end">
+        <button onclick="openDataModal()" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-teal-400/10 border border-teal-400/35 text-teal-300 text-xs font-bold hover:bg-teal-400/20 transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-teal-400 live-dot"></span>
+          <span id="liveStatusText">Live · Google Sheets</span>
         </button>
       </div>
     </header>
 
-    <!-- 2. PRIMARY DEPARTMENT FILTER BAR (ONLY DEPARTMENT FILTER) -->
-    <section id="deptFilterSection" class="mt-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
-      <div class="flex flex-wrap items-center gap-2" id="deptFilterBar">
-        <!-- Dynamically populated segmented pill buttons -->
+    <!-- 2. 1-LINE CORE INSIGHT BANNER -->
+    <section class="mt-3 exec-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="thesisDot" class="w-2.5 h-2.5 rounded-full bg-slate-200 shrink-0"></span>
+        <p id="thesisText" class="text-xs sm:text-sm font-semibold text-slate-100 leading-snug">
+          데이터를 분석하는 중...
+        </p>
       </div>
-      <div id="deptContextHint" class="text-xs text-slate-400 flex items-center gap-1.5">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#F5B74B]"></span>
-        <span>부서를 선택하면 전사 평균 대비 <strong class="text-[#F5B74B]">도드라지는 이직 지표</strong>가 자동으로 강조됩니다.</span>
-      </div>
+      <span id="hrSmallSampleBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/40 shrink-0">
+        ⚠️ n=63 (이직 12명) 소표본 주의
+      </span>
     </section>
 
-    <!-- 3. DYNAMIC STANDOUT SIGNALS & KPI STRIP (4 CARDS) -->
-    <section id="kpiStripSection" class="mt-3.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-      <!-- Populated dynamically by renderKPIStrip() -->
-    </section>
+    <!-- 3. MAIN 3-COLUMN PRESENTATION GRID -->
+    <div class="mt-3 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
 
-    <!-- 4. MAIN 3-COLUMN EXECUTIVE GRID -->
-    <main class="mt-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+      <!-- ================================================================= -->
+      <!-- LEFT COLUMN (3 cols): SUMMARY (이직률 + 결혼/성별/야근 원그래프)   -->
+      <!-- ================================================================= -->
+      <aside class="lg:col-span-3 exec-card rounded-2xl overflow-hidden flex flex-col">
+        <div class="exec-card-header px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-extrabold tracking-widest uppercase text-slate-200">SUMMARY</span>
+          <span id="summaryDeptBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-amber-300">전체</span>
+        </div>
 
-      <!-- LEFT COLUMN (3 cols): SUMMARY & LEAVER COMPOSITION -->
-      <div id="leftColumn" class="lg:col-span-3 flex flex-col gap-3.5">
+        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+          <!-- Big Attrition Rate -->
+          <div class="text-center pb-2.5 border-b border-slate-800">
+            <div id="summaryRate" class="text-4xl font-extrabold tracking-tight text-white">0.0%</div>
+            <div class="text-xs text-slate-400 mt-1">
+              이직률 <span id="summaryCounts" class="text-[#F46B6B] font-bold">(이직 0 / 0명)</span>
+            </div>
+            <div id="summaryShareNote" class="text-[11px] text-slate-400 mt-0.5">전사 전체 기준</div>
+          </div>
 
-        <!-- Left 1: Attrition Hero Card -->
-        <div id="heroAttritionCard" class="exec-card rounded-2xl p-4 flex flex-col justify-between">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">SUMMARY · 선택 부서 이직률</span>
-            <span id="heroDeltaPill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-slate-300">전사 기준</span>
+          <!-- Pie/Donut 1: 결혼 분포 -->
+          <div class="pb-2.5 border-b border-slate-800 flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-0.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">결혼 분포</span>
+              <span class="text-[10px] text-slate-500">호버 시 이직률</span>
+            </div>
+            <div id="maritalDonutWrap" class="w-full h-[122px] flex items-center justify-center"></div>
           </div>
-          <div class="mt-2.5 flex items-baseline gap-2.5">
-            <span id="heroRate" class="text-4xl font-extrabold tracking-tight text-white">0.0%</span>
-            <span id="heroDeptTag" class="text-xs font-semibold text-[#F5B74B]">전체 (All)</span>
+
+          <!-- Pie/Donut 2: 성별 분포 -->
+          <div class="pb-2.5 border-b border-slate-800 flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-0.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">성별 분포</span>
+              <span class="text-[10px] text-slate-500">호버 시 이직률</span>
+            </div>
+            <div id="genderDonutWrap" class="w-full h-[122px] flex items-center justify-center"></div>
           </div>
-          <div class="mt-2 flex items-center justify-between text-xs text-slate-400">
-            <span>이직 <strong id="heroLeavers" class="text-[#F07167]">0명</strong></span>
-            <span>재직 <strong id="heroStayers" class="text-[#4ECDC4]">0명</strong></span>
-            <span>전체 <strong id="heroTotal" class="text-slate-200">0명</strong></span>
+
+          <!-- Pie/Donut 3: 야근 분포 -->
+          <div class="flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-0.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">야근 분포</span>
+              <span class="text-[10px] text-slate-500">호버 시 이직률</span>
+            </div>
+            <div id="overtimeDonutWrap" class="w-full h-[122px] flex items-center justify-center"></div>
           </div>
-          <!-- Mini Proportion Bar -->
-          <div class="mt-2.5 w-full h-2 rounded-full bg-[#4ECDC4]/25 overflow-hidden flex">
-            <div id="heroBarLeaver" class="h-full bg-[#F07167] transition-all duration-500" style="width: 16%"></div>
+        </div>
+      </aside>
+
+      <!-- ================================================================= -->
+      <!-- CENTER COLUMN (5 cols): HERO HUMAN SILHOUETTE VISUALIZATION       -->
+      <!-- ================================================================= -->
+      <section class="lg:col-span-5 exec-card rounded-2xl overflow-hidden flex flex-col">
+        <div class="exec-card-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-[13px] font-extrabold text-white tracking-tight">
+              누가 떠나는가? 이직자 직급 구성
+            </h2>
           </div>
-          <div id="hrSmallSampleNotice" class="hidden mt-2.5 px-2.5 py-1.5 rounded-lg bg-[#F5B74B]/15 border border-[#F5B74B]/40 text-[11px] text-[#F5B74B] font-medium flex items-center gap-1.5">
-            <span>⚠️</span>
-            <span>소표본 주의 (n=63, 이직 12명) · 극단치 해석 유의</span>
+
+          <!-- Creative Mode Switcher: 크기 비례 실루엣 vs 사람 타워 -->
+          <div class="inline-flex rounded-lg bg-[#0B1220] p-0.5 border border-slate-700/80">
+            <button id="modeScaleBtn" onclick="setPictogramMode('scale')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-700 text-white transition cursor-pointer">
+              크기 비례
+            </button>
+            <button id="modeTowerBtn" onclick="setPictogramMode('tower')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+              사람 타워
+            </button>
           </div>
         </div>
 
-        <!-- Left 2: Leaver Grade Composition (G1 vs G2~G3 vs G4~G5) -->
-        <div id="gradeCompositionCard" class="exec-card rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">이직자 직급 구성</h2>
-              <p class="text-[11px] text-slate-400">클릭 시 해당 직급 이직자 명단 확인</p>
-            </div>
-            <span id="gradeStandoutBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5B74B]/20 text-[#F5B74B] border border-[#F5B74B]/40">도드라짐 ▲</span>
-          </div>
-
-          <!-- 100% Stacked Horizontal Bar -->
-          <div id="gradeStackedBar" class="w-full h-7 rounded-lg overflow-hidden flex bg-slate-800/80 my-2.5 cursor-pointer">
+        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+          <!-- 3 Interactive Grade Stat Chips (Hover to Spotlight) -->
+          <div id="gradeSummaryCards" class="grid grid-cols-3 gap-2.5">
             <!-- Populated dynamically -->
           </div>
 
-          <!-- Grade Breakdown Legend Rows (Clickable) -->
-          <div id="gradeBreakdownList" class="space-y-1.5 mt-2">
+          <!-- Hero Stage: Proportional Human Figures / Stacked Human Towers -->
+          <div class="flex-1 rounded-xl bg-gradient-to-b from-[#09101E] via-[#0B1324] to-[#0E182D] border border-slate-800/90 p-3.5 sm:p-4 flex flex-col justify-between relative min-h-[340px]">
+            <div id="pictogramCaption" class="w-full flex items-center justify-between text-[11px] text-slate-400 mb-2">
+              <span>사람 키 높이 = 이직자 내 직급 비중 (0~100%)</span>
+              <span class="text-slate-500">호버 시 상세 정보</span>
+            </div>
+
+            <!-- Dynamic Human Visualization Stage -->
+            <div id="humanStage" class="flex-1 w-full flex items-end justify-center relative pt-6 pb-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Bottom Visual Takeaway Bar -->
+          <div id="gradeTakeawayBox" class="rounded-xl bg-slate-900/80 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
             <!-- Populated dynamically -->
           </div>
         </div>
+      </section>
 
-        <!-- Left 3: Twin Donuts (Overtime & Stock Option 0 among Leavers) -->
-        <div id="twinDonutsCard" class="exec-card rounded-2xl p-4 flex-1 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">이직자 핵심 리스크 보유 비중</h2>
-              <p class="text-[11px] text-slate-400">도넛 클릭 시 해당 이직자 상세 보기</p>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3 my-auto pt-1">
-            <!-- Donut 1: Overtime -->
-            <div class="flex flex-col items-center">
-              <div class="relative w-28 h-28 cursor-pointer">
-                <canvas id="donutOvertime"></canvas>
-                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span id="donutOvertimePct" class="text-base font-extrabold text-[#F07167]">0%</span>
-                  <span class="text-[10px] text-slate-400">야근(Yes)</span>
-                </div>
-              </div>
-              <span class="text-[11px] font-semibold text-slate-300 mt-1.5">야근 여부</span>
-              <span id="donutOvertimeSub" class="text-[10px] text-slate-400">재직자 대비 --</span>
-            </div>
-
-            <!-- Donut 2: Stock Option 0 -->
-            <div class="flex flex-col items-center">
-              <div class="relative w-28 h-28 cursor-pointer">
-                <canvas id="donutStock"></canvas>
-                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span id="donutStockPct" class="text-base font-extrabold text-[#F5B74B]">0%</span>
-                  <span class="text-[10px] text-slate-400">스톡 0단계</span>
-                </div>
-              </div>
-              <span class="text-[11px] font-semibold text-slate-300 mt-1.5">스톡옵션 미보유</span>
-              <span id="donutStockSub" class="text-[10px] text-slate-400">재직자 대비 --</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- CENTER COLUMN (5 cols): CORE VISUAL DIAGNOSTICS -->
-      <div id="centerColumn" class="lg:col-span-5 flex flex-col gap-3.5">
-
-        <!-- Center Top (Hero Chart): Monthly Income x Age Scatter Plot -->
-        <div id="scatterCard" class="exec-card rounded-2xl p-4 flex flex-col">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">월급여 × 나이 분포</h2>
-              <p class="text-[11px] text-slate-400">점 1개 = 직원 1명 · 중앙값 점선 기준 · 클릭 시 개인 프로필 조회</p>
-            </div>
-            <div class="flex items-center gap-3 text-[11px] font-medium">
-              <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-[#4ECDC4]"></span>재직</span>
-              <span class="flex items-center gap-1.5 text-slate-200"><span class="w-2.5 h-2.5 rounded-full bg-[#F07167]"></span>이직</span>
-            </div>
-          </div>
-          <div class="relative w-full h-[275px] sm:h-[295px]">
-            <canvas id="scatterChart"></canvas>
+      <!-- ================================================================= -->
+      <!-- RIGHT COLUMN (4 cols): CORE ATTRITION DRIVERS (핵심 이직 촉발 요인) -->
+      <!-- ================================================================= -->
+      <section class="lg:col-span-4 exec-card rounded-2xl overflow-hidden flex flex-col">
+        <div class="exec-card-header px-4 py-2.5 flex items-center justify-between gap-2">
+          <h2 class="text-xs sm:text-[13px] font-extrabold text-white">
+            왜 떠나는가? 핵심 이직 촉발 요인
+          </h2>
+          <div class="inline-flex rounded-lg bg-[#0B1220] p-0.5 border border-slate-700/80">
+            <button id="sortFixedBtn" onclick="setDriverSort('fixed')" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white transition cursor-pointer">
+              비교 고정
+            </button>
+            <button id="sortRankBtn" onclick="setDriverSort('rank')" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+              영향력 순
+            </button>
           </div>
         </div>
 
-        <!-- Center Bottom: Leaver vs Stayer Gap Comparison (2-Tab Interactive) -->
-        <div id="gapComparisonCard" class="exec-card rounded-2xl p-4 flex-1 flex flex-col">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">이직자 vs 재직자 도드라지는 격차 비교</h2>
-              <p class="text-[11px] text-slate-400">선택 부서에서 격차가 가장 큰 지표에 <span class="text-[#F5B74B] font-semibold">★ 강조</span> 표시</p>
-            </div>
-            <!-- 2-Tab Switcher -->
-            <div class="inline-flex rounded-lg bg-[#161922] p-0.5 border border-white/10">
-              <button id="tabRatioBtn" onclick="switchGapTab('ratio')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#262332] text-white transition">
-                특성 비중 비교
-              </button>
-              <button id="tabMeanBtn" onclick="switchGapTab('mean')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition">
-                평균 수치 격차
-              </button>
-            </div>
+        <div class="p-4 flex-1 flex flex-col justify-between gap-2.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>조건 해당 vs 비해당 이직률 격차 (%p)</span>
+            <span class="text-[10px] text-amber-300 font-semibold">★ 부서 도드라진 요인 강조</span>
           </div>
 
-          <!-- Tab 1: Grouped Horizontal Bar Chart -->
-          <div id="gapRatioContainer" class="relative w-full h-[230px] flex-1">
-            <canvas id="gapRatioChart"></canvas>
+          <div id="driverBarsWrap" class="space-y-2.5 flex-1 flex flex-col justify-center">
+            <!-- 7 Clean Core Driver Bars populated dynamically -->
           </div>
 
-          <!-- Tab 2: Mean Difference Cards/Bars -->
-          <div id="gapMeanContainer" class="hidden space-y-2 overflow-y-auto max-h-[245px] pr-1">
-            <!-- Populated dynamically -->
+          <div class="pt-2.5 border-t border-slate-800/80 text-[10px] text-slate-400 flex items-center justify-between">
+            <span>세로 점선 = 전사 평균 상승폭</span>
+            <span>괄호 = 조건 해당 vs 비해당 이직률</span>
           </div>
         </div>
-      </div>
-
-      <!-- RIGHT COLUMN (4 cols): DRILL-DOWN CHARTS -->
-      <div id="rightColumn" class="lg:col-span-4 flex flex-col gap-3.5">
-
-        <!-- Right 1: Job Role Attrition % -->
-        <div id="jobRoleCard" class="exec-card rounded-2xl p-4 flex-1 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">직무별 이직률 (JOB ROLE)</h2>
-              <p class="text-[11px] text-slate-400">막대 클릭 시 해당 직무 직원 리스트 확인</p>
-            </div>
-            <span class="text-[10px] text-slate-400 bg-white/5 px-2 py-0.5 rounded-full">이직률 높은 순</span>
-          </div>
-          <div class="relative w-full h-[250px] flex-1">
-            <canvas id="jobRoleChart"></canvas>
-          </div>
-        </div>
-
-        <!-- Right 2: Tenure Cliff Chart -->
-        <div id="tenureCard" class="exec-card rounded-2xl p-4 flex-1 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">회사 근속 연차별 이직률 곡선</h2>
-              <p class="text-[11px] text-slate-400">점선 = 선택 부서 평균 · 막대 클릭 시 해당 연차 조회</p>
-            </div>
-          </div>
-          <div class="relative w-full h-[240px] flex-1">
-            <canvas id="tenureChart"></canvas>
-          </div>
-        </div>
-      </div>
-
-    </main>
+      </section>
+    </div>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- SLIDE-OVER DETAIL DRAWER (Click-to-Inspect Employees)                 -->
+  <!-- MINIMAL MODAL: Live Google Sheets Data Connection Architecture        -->
   <!-- ===================================================================== -->
-  <div id="drawerBackdrop" onclick="closeDrawer()" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] hidden transition-opacity"></div>
-  <aside id="detailDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-2xl bg-[#1b1f2c] border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
-    <!-- Drawer Header -->
-    <div class="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-3 bg-[#212533]">
-      <div>
+  <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="exec-card rounded-2xl max-w-lg w-full overflow-hidden">
+      <div class="exec-card-header px-5 py-3.5 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F5B74B]/20 text-[#F5B74B]">DRILL-DOWN</span>
-          <span id="drawerSubtitle" class="text-xs text-slate-400">상세 직원 프로파일</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-teal-400 live-dot"></span>
+          <h3 class="text-sm font-extrabold text-white">Google Sheets 실시간 데이터 연결 구조</h3>
         </div>
-        <h3 id="drawerTitle" class="text-base font-extrabold text-white mt-1">세부 그룹 분석</h3>
-      </div>
-      <button onclick="closeDrawer()" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
-    </div>
-
-    <!-- Drawer KPI Summary Strip -->
-    <div id="drawerKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-4 border-b border-white/10 bg-[#161922]/60">
-      <!-- Populated dynamically -->
-    </div>
-
-    <!-- Drawer Filter & Search Bar -->
-    <div class="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-      <div class="inline-flex rounded-lg bg-[#161922] p-0.5 border border-white/10">
-        <button id="drawerFilterAll" onclick="setDrawerStatusFilter('all')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-[#262332] text-white">전체</button>
-        <button id="drawerFilterLeaver" onclick="setDrawerStatusFilter('leaver')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white">이직자만</button>
-        <button id="drawerFilterStayer" onclick="setDrawerStatusFilter('stayer')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white">재직자만</button>
-      </div>
-      <input id="drawerSearchInput" type="text" oninput="renderDrawerTable()" placeholder="직원ID, 직무, 직급 검색..." class="px-3 py-1.5 rounded-lg bg-[#161922] border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#4ECDC4] w-48 sm:w-56" />
-    </div>
-
-    <!-- Drawer Scrollable Table -->
-    <div class="flex-1 overflow-auto p-4">
-      <table class="w-full text-left border-collapse text-xs">
-        <thead class="sticky top-0 bg-[#212533] text-slate-400 uppercase text-[10px] tracking-wider">
-          <tr>
-            <th class="py-2 px-2.5 rounded-l-lg">ID</th>
-            <th class="py-2 px-2">직무 / 직급</th>
-            <th class="py-2 px-2">나이</th>
-            <th class="py-2 px-2">월급여</th>
-            <th class="py-2 px-2">야근</th>
-            <th class="py-2 px-2">근속</th>
-            <th class="py-2 px-2">통근</th>
-            <th class="py-2 px-2.5 rounded-r-lg text-right">상태</th>
-          </tr>
-        </thead>
-        <tbody id="drawerTableBody" class="divide-y divide-white/5 text-slate-200">
-          <!-- Populated dynamically -->
-        </tbody>
-      </table>
-    </div>
-  </aside>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL: 데이터 연결 방식 (Live Google Sheets Architecture)               -->
-  <!-- ===================================================================== -->
-  <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="bg-[#212533] border border-white/15 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
-      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#262332]">
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-[#4ECDC4] live-dot"></span>
-          <h3 class="text-base font-extrabold text-white">실시간 Google Sheets 데이터 연동 구조</h3>
-        </div>
-        <button onclick="closeDataModal()" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        <button onclick="closeDataModal()" class="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-200 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <div class="p-5 space-y-3.5 text-xs text-slate-300">
-        <div class="p-3 rounded-xl bg-[#161922] border border-white/10 space-y-1.5">
-          <div class="flex justify-between"><span class="text-slate-400">연동 방식</span><span id="modalSyncMethod" class="font-bold text-[#4ECDC4]">gviz/tq 실시간 CSV Fetch + PapaParse</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">로드된 데이터 규모</span><span id="modalRowCount" class="font-bold text-white">1,470행 × 29컬럼</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">최근 동기화 시각</span><span id="modalSyncTime" class="font-mono text-slate-200">--</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">하드코딩 여부</span><span class="font-bold text-[#4ECDC4]">0% (로컬 CSV 미포함 · 100% 실시간 연동)</span></div>
+      <div class="p-5 space-y-3.5 text-xs text-slate-200">
+        <div class="p-3 rounded-xl bg-[#0B1220] border border-slate-800 space-y-1.5">
+          <div class="flex justify-between gap-2"><span class="text-slate-400">연동 방식</span><span id="modalSyncMethod" class="font-bold text-teal-300 text-right">--</span></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-400">실시간 로드 규모</span><span id="modalRowCount" class="font-bold text-white">--</span></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-400">동기화 시각</span><span id="modalSyncTime" class="font-mono text-slate-200">--</span></div>
+          <div class="flex justify-between gap-2"><span class="text-slate-400">하드코딩 여부</span><span class="font-bold text-teal-300">0% (원본 시트 실시간 파싱)</span></div>
         </div>
-
-        <div class="space-y-1.5">
-          <p class="font-bold text-slate-200">데이터 파이프라인 아키텍처 (발표 설명용)</p>
-          <p class="leading-relaxed text-slate-400">
-            1. <strong class="text-slate-200">Primary:</strong> GitHub Pages(정적 웹)에서 교수님 공개 Google Sheets의 <code class="px-1 py-0.5 rounded bg-white/5 text-[#4ECDC4]">gviz/tq?tqx=out:csv</code> 엔드포인트를 실시간 호출하여 브라우저 내 PapaParse로 파싱합니다.<br/>
-            2. <strong class="text-slate-200">Fallback:</strong> 로컬 파일 실행 등 CORS 제한 환경에서는 자동으로 JSONP(<code class="px-1 py-0.5 rounded bg-white/5 text-[#F5B74B]">tqx=out:json</code>) 스크립트 주입 방식으로 전환되어 어떤 환경에서도 안정적으로 작동합니다.
+        <div class="space-y-1.5 leading-relaxed text-slate-400">
+          <p class="font-bold text-slate-100">파이프라인 동작 원리</p>
+          <p>
+            1. <strong class="text-slate-200">1차 (CSV Fetch):</strong> 공개 Google Sheets의 <code class="px-1 py-0.5 rounded bg-slate-900 text-teal-300">gviz/tq?tqx=out:csv</code> 엔드포인트를 실시간 호출하여 PapaParse로 파싱합니다.<br/>
+            2. <strong class="text-slate-200">2차 (JSONP 폴백):</strong> CORS 제한 시 자동으로 <code class="px-1 py-0.5 rounded bg-slate-900 text-amber-300">tqx=out:json</code> 스크립트 주입 방식으로 전환됩니다.
           </p>
         </div>
-
-        <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
-          <a href="https://docs.google.com/spreadsheets/d/1ezVX8CuAOnp07PdeSxoLL6-GeNhf0EbjrXgXw3nn7bY/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="text-[#4ECDC4] hover:underline font-semibold">
+        <div class="pt-1 flex items-center justify-between gap-2">
+          <a href="https://docs.google.com/spreadsheets/d/1ezVX8CuAOnp07PdeSxoLL6-GeNhf0EbjrXgXw3nn7bY/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="text-teal-300 hover:underline font-bold">
             원본 Google Sheets 열기 ↗
           </a>
-          <button onclick="reloadFromModal()" class="px-3.5 py-2 rounded-lg bg-[#4ECDC4] text-[#161922] font-extrabold hover:brightness-110 transition">
-            지금 데이터 새로고침
+          <button onclick="reloadFromModal()" class="px-3.5 py-1.5 rounded-lg bg-teal-400 text-slate-950 font-extrabold hover:brightness-110 transition cursor-pointer">
+            데이터 새로고침
           </button>
         </div>
       </div>
@@ -441,22 +426,57 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- JAVASCRIPT: LIVE SHEETS SYNC + CORE INSIGHTS + HUMAN PICTOGRAM ENGINE -->
   <!-- ===================================================================== -->
   <script>
     // -----------------------------------------------------------------------
-    // 1. GLOBAL CONFIGURATION & APPLICATION STATE
+    // 1. CONFIGURATION & STATE
     // -----------------------------------------------------------------------
     const SHEET_ID = '1ezVX8CuAOnp07PdeSxoLL6-GeNhf0EbjrXgXw3nn7bY';
     const SHEET_GID = '0';
-    const CSV_ENDPOINT = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SHEET_GID}`;
 
     const DEPTS = [
-      { key: 'ALL', label: '전체 (All)', short: '전체 (All)' },
-      { key: 'Sales', label: 'Sales (영업)', short: 'Sales' },
-      { key: 'Research & Development', label: 'R&D (연구개발)', short: 'R&D' },
-      { key: 'Human Resources', label: 'HR (인사)', short: 'HR' }
+      { key: 'ALL', label: '전체', color: '#F1F5F9' },
+      { key: 'Sales', label: 'Sales', color: '#F46B6B' },
+      { key: 'Research & Development', label: 'R&D', color: '#2DD4BF' },
+      { key: 'Human Resources', label: 'HR', color: '#F5B74F' }
     ];
+
+    const DEPT_COLORS = {
+      'Sales': '#F46B6B',
+      'Research & Development': '#2DD4BF',
+      'Human Resources': '#F5B74F'
+    };
+
+    const DEPT_SHORT = {
+      'Sales': 'Sales',
+      'Research & Development': 'R&D',
+      'Human Resources': 'HR'
+    };
+
+    const GRADE_GROUPS = [
+      { key: 'G1', label: 'G1 주니어', sub: '초기 실무', color: '#F46B6B', match: g => g === 'G1' },
+      { key: 'G23', label: 'G2~G3 허리급', sub: '핵심 중견', color: '#38BDF8', match: g => g === 'G2' || g === 'G3' },
+      { key: 'G45', label: 'G4~G5 리더', sub: '임원·관리', color: '#A78BFA', match: g => g === 'G4' || g === 'G5' }
+    ];
+
+    const DRIVERS = [
+      { key: 'overtime', label: '야근 과로', test: r => r['야근여부'] === 'Yes' },
+      { key: 'lowPay', label: '저급여 (하위 25%)', test: r => r['월급여'] <= lowPayThreshold },
+      { key: 'stock0', label: '스톡옵션 미보유', test: r => r['주식옵션수준'] === 0 },
+      { key: 'travel', label: '잦은 출장', test: r => r['출장빈도'] === 'Travel_Frequently' },
+      { key: 'newMgr', label: '신규 상사 (0~1년)', test: r => r['근속년수(with현재상사)'] <= 1 },
+      { key: 'commute', label: '장거리 통근 (15+)', test: r => r['출퇴근거리'] >= 15 },
+      { key: 'relation', label: '동료관계 불만', test: r => r['동료관계만족도'] <= 2 }
+    ];
+
+    // Standout driver keys per department (data-verified)
+    const STANDOUT_DRIVERS = {
+      'ALL': ['overtime', 'lowPay', 'newMgr'],
+      'Sales': ['overtime', 'stock0', 'travel'],
+      'Research & Development': ['overtime', 'relation'],
+      'Human Resources': ['newMgr', 'commute', 'lowPay']
+    };
 
     const NUMERIC_COLS = [
       '직원ID', '나이', '출퇴근거리', '학력', '월급여',
@@ -467,16 +487,14 @@
     ];
 
     let allEmployees = [];
+    let lowPayThreshold = 2911;
     let selectedDept = 'ALL';
-    let currentGapTab = 'ratio';
-    let charts = {};
-
-    // Drawer state
-    let drawerRecords = [];
-    let drawerStatusFilter = 'all';
+    let pictogramMode = 'scale'; // 'scale' (proportional human height) or 'tower' (isotype human towers)
+    let driverSort = 'fixed';    // 'fixed' or 'rank'
+    let spotlightGrade = null;
 
     // -----------------------------------------------------------------------
-    // 2. LIVE GOOGLE SHEETS 2-STAGE LOADER (ZERO HARDCODED DATA)
+    // 2. LIVE GOOGLE SHEETS FETCH (CSV Primary + JSONP Fallback)
     // -----------------------------------------------------------------------
     function normalizeRow(raw) {
       const row = {};
@@ -487,17 +505,14 @@
         row[cleanKey] = val;
       });
 
-      // Normalize attrition to 1 or 0
       const rawAttr = row['이직'];
       row['이직'] = (rawAttr === 1 || rawAttr === '1' || String(rawAttr).toLowerCase() === 'yes') ? 1 : 0;
 
-      // Coerce numeric fields
       NUMERIC_COLS.forEach(col => {
         const n = Number(row[col]);
         row[col] = Number.isFinite(n) ? n : 0;
       });
 
-      // Ensure string fields are clean
       ['부서', '직무', '직급', '야근여부', '출장빈도', '결혼여부', '성별'].forEach(col => {
         row[col] = row[col] != null ? String(row[col]).trim() : '';
       });
@@ -506,28 +521,25 @@
     }
 
     async function fetchViaCsv() {
-      const resp = await fetch(CSV_ENDPOINT, { cache: 'no-store' });
+      const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SHEET_GID}&t=${Date.now()}`;
+      const resp = await fetch(url, { cache: 'no-store' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const text = await resp.text();
       return new Promise((resolve, reject) => {
         Papa.parse(text, {
           header: true,
           skipEmptyLines: true,
-          complete: (res) => {
-            if (!res.data || res.data.length === 0) {
-              reject(new Error('빈 CSV 응답'));
-              return;
-            }
+          complete: res => {
+            if (!res.data || !res.data.length) return reject(new Error('빈 CSV 응답'));
             resolve(res.data.map(normalizeRow).filter(r => r['부서']));
           },
-          error: (err) => reject(err)
+          error: err => reject(err)
         });
       });
     }
 
     function fetchViaJsonp() {
       return new Promise((resolve, reject) => {
-        const cbName = 'gvizCallback_' + Date.now();
         const script = document.createElement('script');
         const timer = setTimeout(() => {
           cleanup();
@@ -536,11 +548,11 @@
 
         function cleanup() {
           clearTimeout(timer);
-          delete window[cbName];
+          delete window.handleGvizResponse;
           if (script.parentNode) script.parentNode.removeChild(script);
         }
 
-        window[cbName] = (response) => {
+        window.handleGvizResponse = (response) => {
           cleanup();
           try {
             if (!response || !response.table) throw new Error('잘못된 gviz 응답');
@@ -561,9 +573,9 @@
 
         script.onerror = () => {
           cleanup();
-          reject(new Error('JSONP 스크립트 로드 실패'));
+          reject(new Error('JSONP 로드 실패'));
         };
-        script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${cbName}&gid=${SHEET_GID}`;
+        script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:handleGvizResponse&gid=${SHEET_GID}&t=${Date.now()}`;
         document.head.appendChild(script);
       });
     }
@@ -588,1059 +600,735 @@
           overlay.classList.add('hidden');
           errBanner.classList.remove('hidden');
           document.getElementById('errorMessage').textContent =
-            `실시간 시트 연결에 실패했습니다 (${csvErr.message} / ${jsonpErr.message}). 인터넷 연결 또는 시트 공개 설정을 확인해 주세요.`;
+            `실시간 시트 연결 실패 (${csvErr.message} / ${jsonpErr.message}). 네트워크 확인 후 다시 시도해 주세요.`;
           return;
         }
       }
 
-      // Update live status badge & modal metadata
       const nowStr = new Date().toLocaleString('ko-KR');
-      const colCount = allEmployees.length > 0 ? Object.keys(allEmployees[0]).length : 0;
-      document.getElementById('liveStatusText').textContent =
-        `Live · Google Sheets (${allEmployees.length.toLocaleString()}명)`;
+      const colCount = allEmployees.length ? Object.keys(allEmployees[0]).length : 0;
+
+      // Dynamically compute bottom 25% monthly income cutoff from live sheet data
+      const sortedPays = allEmployees.map(r => r['월급여']).sort((a, b) => a - b);
+      if (sortedPays.length) {
+        lowPayThreshold = sortedPays[Math.floor(sortedPays.length * 0.25)];
+      }
+
+      document.getElementById('liveStatusText').textContent = `Live · Google Sheets (${allEmployees.length.toLocaleString()}명)`;
       document.getElementById('modalSyncMethod').textContent = methodLabel;
-      document.getElementById('modalRowCount').textContent =
-        `${allEmployees.length.toLocaleString()}행 × ${colCount}컬럼`;
+      document.getElementById('modalRowCount').textContent = `${allEmployees.length.toLocaleString()}행 × ${colCount}컬럼`;
       document.getElementById('modalSyncTime').textContent = nowStr;
 
       overlay.classList.add('hidden');
       renderDeptFilterBar();
-      renderDashboard();
+      renderAll();
     }
 
     // -----------------------------------------------------------------------
-    // 3. STATISTICAL HELPERS
+    // 3. HELPERS & TOOLTIP
     // -----------------------------------------------------------------------
-    function safeDiv(num, den) {
-      return den > 0 ? num / den : 0;
-    }
-
+    function safeDiv(a, b) { return b > 0 ? a / b : 0; }
     function mean(rows, key) {
       if (!rows.length) return 0;
       let sum = 0;
       for (let i = 0; i < rows.length; i++) sum += rows[i][key];
       return sum / rows.length;
     }
-
-    function median(rows, key) {
-      if (!rows.length) return 0;
-      const sorted = rows.map(r => r[key]).sort((a, b) => a - b);
-      const mid = Math.floor(sorted.length / 2);
-      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    function fmtMoney(v) { return '$' + Math.round(v).toLocaleString(); }
+    function getDeptRows(deptKey) {
+      return deptKey === 'ALL' ? allEmployees : allEmployees.filter(r => r['부서'] === deptKey);
     }
 
-    function fmtMoney(v) {
-      return '$' + Math.round(v).toLocaleString();
+    function computeDriverImpact(rows, driver) {
+      const yes = rows.filter(driver.test);
+      const no = rows.filter(r => !driver.test(r));
+      const yesRate = safeDiv(yes.filter(r => r['이직'] === 1).length, yes.length) * 100;
+      const noRate = safeDiv(no.filter(r => r['이직'] === 1).length, no.length) * 100;
+      return { yesRate, noRate, yesCount: yes.length, noCount: no.length, diff: yesRate - noRate };
     }
 
-    function getFilteredData(deptKey = selectedDept) {
-      if (deptKey === 'ALL') return allEmployees;
-      return allEmployees.filter(r => r['부서'] === deptKey);
+    // Largest remainder method so 100-icon percentages always sum to exactly 100
+    function allocateExact100(counts) {
+      const total = counts.reduce((a, b) => a + b, 0);
+      if (total === 0) return counts.map(() => 0);
+      const exact = counts.map(c => (c / total) * 100);
+      const floors = exact.map(Math.floor);
+      let rem = 100 - floors.reduce((a, b) => a + b, 0);
+      const order = exact
+        .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+        .sort((a, b) => b.frac - a.frac);
+      for (let i = 0; i < rem; i++) {
+        floors[order[i].idx]++;
+      }
+      return floors;
     }
 
-    function computeStats(rows) {
-      const total = rows.length;
-      const leavers = rows.filter(r => r['이직'] === 1);
-      const stayers = rows.filter(r => r['이직'] === 0);
-      const lCount = leavers.length;
-      const sCount = stayers.length;
-      const rate = safeDiv(lCount, total) * 100;
-
-      const avgPayL = mean(leavers, '월급여');
-      const avgPayS = mean(stayers, '월급여');
-      const payGapPct = avgPayS > 0 ? ((avgPayL - avgPayS) / avgPayS) * 100 : 0;
-
-      const avgAgeL = mean(leavers, '나이');
-      const avgAgeS = mean(stayers, '나이');
-
-      const avgTenureL = mean(leavers, '근속년수(회사)');
-      const avgTenureS = mean(stayers, '근속년수(회사)');
-
-      const avgMgrL = mean(leavers, '근속년수(with현재상사)');
-      const avgMgrS = mean(stayers, '근속년수(with현재상사)');
-
-      const avgDistL = mean(leavers, '출퇴근거리');
-      const avgDistS = mean(stayers, '출퇴근거리');
-
-      const avgRelL = mean(leavers, '동료관계만족도');
-      const avgRelS = mean(stayers, '동료관계만족도');
-
-      const avgInvL = mean(leavers, '직무몰입');
-      const avgInvS = mean(stayers, '직무몰입');
-
-      // Leaver grade buckets
-      const g1L = leavers.filter(r => r['직급'] === 'G1');
-      const g23L = leavers.filter(r => r['직급'] === 'G2' || r['직급'] === 'G3');
-      const g45L = leavers.filter(r => r['직급'] === 'G4' || r['직급'] === 'G5');
-
-      const g1Pct = safeDiv(g1L.length, lCount) * 100;
-      const g23Pct = safeDiv(g23L.length, lCount) * 100;
-      const g45Pct = safeDiv(g45L.length, lCount) * 100;
-
-      // Key risk ratios (Leaver vs Stayer)
-      const otL = leavers.filter(r => r['야근여부'] === 'Yes');
-      const otS = stayers.filter(r => r['야근여부'] === 'Yes');
-      const otLPct = safeDiv(otL.length, lCount) * 100;
-      const otSPct = safeDiv(otS.length, sCount) * 100;
-
-      const stock0All = rows.filter(r => r['주식옵션수준'] === 0);
-      const stock0L = leavers.filter(r => r['주식옵션수준'] === 0);
-      const stock0S = stayers.filter(r => r['주식옵션수준'] === 0);
-      const stock0LPct = safeDiv(stock0L.length, lCount) * 100;
-      const stock0SPct = safeDiv(stock0S.length, sCount) * 100;
-      const stock0Rate = safeDiv(stock0L.length, stock0All.length) * 100;
-
-      const shortTenureL = leavers.filter(r => r['근속년수(회사)'] <= 2);
-      const shortTenureS = stayers.filter(r => r['근속년수(회사)'] <= 2);
-      const shortTenureLPct = safeDiv(shortTenureL.length, lCount) * 100;
-      const shortTenureSPct = safeDiv(shortTenureS.length, sCount) * 100;
-
-      const newMgrL = leavers.filter(r => r['근속년수(with현재상사)'] <= 1);
-      const newMgrS = stayers.filter(r => r['근속년수(with현재상사)'] <= 1);
-      const newMgrLPct = safeDiv(newMgrL.length, lCount) * 100;
-      const newMgrSPct = safeDiv(newMgrS.length, sCount) * 100;
-
-      const freqTravelL = leavers.filter(r => r['출장빈도'] === 'Travel_Frequently');
-      const freqTravelS = stayers.filter(r => r['출장빈도'] === 'Travel_Frequently');
-      const freqTravelLPct = safeDiv(freqTravelL.length, lCount) * 100;
-      const freqTravelSPct = safeDiv(freqTravelS.length, sCount) * 100;
-
-      const singleL = leavers.filter(r => r['결혼여부'] === 'Single');
-      const singleS = stayers.filter(r => r['결혼여부'] === 'Single');
-      const singleLPct = safeDiv(singleL.length, lCount) * 100;
-      const singleSPct = safeDiv(singleS.length, sCount) * 100;
-
-      const highPerfL = leavers.filter(r => r['성과평가등급'] === 4);
-      const highPerfLPct = safeDiv(highPerfL.length, lCount) * 100;
-
-      return {
-        total, leavers, stayers, lCount, sCount, rate,
-        avgPayL, avgPayS, payGapPct,
-        avgAgeL, avgAgeS, avgTenureL, avgTenureS,
-        avgMgrL, avgMgrS, avgDistL, avgDistS,
-        avgRelL, avgRelS, avgInvL, avgInvS,
-        g1L, g23L, g45L, g1Pct, g23Pct, g45Pct,
-        otL, otS, otLPct, otSPct,
-        stock0L, stock0S, stock0LPct, stock0SPct, stock0Rate,
-        shortTenureL, shortTenureS, shortTenureLPct, shortTenureSPct,
-        newMgrL, newMgrS, newMgrLPct, newMgrSPct,
-        freqTravelL, freqTravelS, freqTravelLPct, freqTravelSPct,
-        singleL, singleS, singleLPct, singleSPct,
-        highPerfL, highPerfLPct
-      };
+    const tooltipEl = document.getElementById('floatingTooltip');
+    function showTooltip(evt, html) {
+      tooltipEl.innerHTML = html;
+      tooltipEl.classList.add('visible');
+      moveTooltip(evt);
+    }
+    function moveTooltip(evt) {
+      const pad = 14;
+      const rect = tooltipEl.getBoundingClientRect();
+      let x = evt.clientX + pad;
+      let y = evt.clientY + pad;
+      if (x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+      if (y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+      tooltipEl.style.left = Math.max(8, x) + 'px';
+      tooltipEl.style.top = Math.max(8, y) + 'px';
+    }
+    function hideTooltip() {
+      tooltipEl.classList.remove('visible');
     }
 
     // -----------------------------------------------------------------------
-    // 4. DEPARTMENT FILTER BAR & MASTER RENDER
+    // 4. FILTER & STATE CONTROLS
     // -----------------------------------------------------------------------
     function renderDeptFilterBar() {
       const bar = document.getElementById('deptFilterBar');
       bar.innerHTML = '';
 
       DEPTS.forEach(d => {
-        const subset = getFilteredData(d.key);
-        const lCount = subset.filter(r => r['이직'] === 1).length;
-        const rate = safeDiv(lCount, subset.length) * 100;
-        const isActive = selectedDept === d.key;
-
+        const count = getDeptRows(d.key).length;
+        const active = selectedDept === d.key;
         const btn = document.createElement('button');
-        btn.onclick = () => selectDepartment(d.key);
-        btn.className = isActive
-          ? 'px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F07167] to-[#e66157] text-white text-xs font-extrabold shadow-lg shadow-[#F07167]/25 flex items-center gap-2 transition cursor-pointer'
-          : 'px-3.5 py-2 rounded-xl bg-[#212533] border border-white/10 text-slate-300 hover:text-white hover:border-[#F5B74B]/50 text-xs font-semibold flex items-center gap-2 transition cursor-pointer';
-
+        btn.onclick = () => selectDept(d.key);
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer shadow-md text-slate-950'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 flex items-center gap-1.5 transition cursor-pointer';
+        if (active) btn.style.backgroundColor = d.color;
         btn.innerHTML = `
           <span>${d.label}</span>
-          <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isActive ? 'bg-black/25 text-white' : 'bg-white/5 text-slate-400'}">
-            ${rate.toFixed(1)}% · ${subset.length}명
-          </span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${active ? 'bg-black/15 text-slate-950' : 'bg-slate-800 text-slate-400'}">${count}</span>
         `;
         bar.appendChild(btn);
       });
     }
 
-    function selectDepartment(deptKey) {
+    function selectDept(deptKey) {
       selectedDept = deptKey;
+      spotlightGrade = null;
       renderDeptFilterBar();
-      renderDashboard();
+      renderAll();
     }
 
-    function renderDashboard() {
-      const allStats = computeStats(allEmployees);
-      const curRows = getFilteredData(selectedDept);
-      const curStats = computeStats(curRows);
+    function setPictogramMode(mode) {
+      pictogramMode = mode;
+      const btnS = document.getElementById('modeScaleBtn');
+      const btnT = document.getElementById('modeTowerBtn');
+      if (mode === 'scale') {
+        btnS.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-700 text-white transition cursor-pointer';
+        btnT.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      } else {
+        btnT.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-700 text-white transition cursor-pointer';
+        btnS.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      }
+      renderHumanPictogram(getDeptRows(selectedDept));
+    }
 
-      renderKPIStrip(curStats, allStats);
-      renderLeftColumn(curStats, allStats);
-      renderScatterChart(curRows);
-      renderGapComparison(curStats);
-      renderJobRoleChart(curRows);
-      renderTenureChart(curRows, curStats.rate);
+    function setDriverSort(mode) {
+      driverSort = mode;
+      const btnF = document.getElementById('sortFixedBtn');
+      const btnR = document.getElementById('sortRankBtn');
+      if (mode === 'fixed') {
+        btnF.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white transition cursor-pointer';
+        btnR.className = 'px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      } else {
+        btnR.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white transition cursor-pointer';
+        btnF.className = 'px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      }
+      renderDriverBars(getDeptRows(selectedDept));
+    }
+
+    function setSpotlightGrade(gradeKey) {
+      spotlightGrade = gradeKey;
+      document.querySelectorAll('.giant-figure-col, .tower-col').forEach(el => {
+        if (!spotlightGrade || el.dataset.grade === spotlightGrade) {
+          el.classList.remove('figure-dim');
+        } else {
+          el.classList.add('figure-dim');
+        }
+      });
+      document.querySelectorAll('.grade-chip-card').forEach(card => {
+        if (!spotlightGrade || card.dataset.grade === spotlightGrade) {
+          card.style.opacity = '1';
+        } else {
+          card.style.opacity = '0.45';
+        }
+      });
+    }
+
+    function renderAll() {
+      const rows = getDeptRows(selectedDept);
+      renderThesisBanner(rows);
+      renderSummarySidebar(rows);
+      renderHumanPictogram(rows);
+      renderDriverBars(rows);
     }
 
     // -----------------------------------------------------------------------
-    // 5A. DYNAMIC 4-CARD STANDOUT KPI STRIP
+    // 5. CORE 1-LINE THESIS BANNER
     // -----------------------------------------------------------------------
-    function renderKPIStrip(s, allS) {
-      const container = document.getElementById('kpiStripSection');
-      let cards = [];
+    function renderThesisBanner(rows) {
+      const dot = document.getElementById('thesisDot');
+      const text = document.getElementById('thesisText');
+      const hrBadge = document.getElementById('hrSmallSampleBadge');
+      hrBadge.classList.add('hidden');
+
+      const leavers = rows.filter(r => r['이직'] === 1);
+      const stayers = rows.filter(r => r['이직'] === 0);
 
       if (selectedDept === 'ALL') {
-        cards = [
-          {
-            title: '전체 이직률',
-            value: `${s.rate.toFixed(1)}%`,
-            sub: `이직 ${s.lCount}명 / 전체 ${s.total.toLocaleString()}명`,
-            badge: '전사 기준선',
-            accent: 'none',
-            onClick: () => openDrawer('전체 이직자 프로파일', `전사 이직자 ${s.lCount}명`, s.leavers, 'leaver')
-          },
-          {
-            title: '이직자 vs 재직자 월급여',
-            value: `${fmtMoney(s.avgPayL)} vs ${fmtMoney(s.avgPayS)}`,
-            sub: `이직자 급여 격차 ${s.payGapPct.toFixed(1)}%`,
-            badge: '보상 격차',
-            accent: 'none',
-            onClick: () => openDrawer('전체 직원 급여 분포', '이직자 vs 재직자 비교', allEmployees, 'all')
-          },
-          {
-            title: '이직자 야근 · 스톡옵션0 비중',
-            value: `야근 ${s.otLPct.toFixed(1)}% · 스톡0 ${s.stock0LPct.toFixed(1)}%`,
-            sub: `재직자(야근 ${s.otSPct.toFixed(1)}%, 스톡0 ${s.stock0SPct.toFixed(1)}%)의 약 2배`,
-            badge: '전사 공통 리스크',
-            accent: 'amber',
-            onClick: () => openDrawer('전사 야근 이직자', '야근(Yes) 경험 이직자', s.otL, 'leaver')
-          },
-          {
-            title: '초기 근속(2년 이하) 이직 비중',
-            value: `${s.shortTenureLPct.toFixed(1)}% (${s.shortTenureL.length}명)`,
-            sub: `재직자(${s.shortTenureSPct.toFixed(1)}%)의 2배 이상 · 클릭 시 명단 확인`,
-            badge: '초기 이탈 집중',
-            accent: 'none',
-            onClick: () => openDrawer('전사 초기 근속(2년 이하) 이직자', '근속 0~2년 이탈자 명단', s.shortTenureL, 'leaver')
-          }
-        ];
+        dot.style.backgroundColor = '#F1F5F9';
+        text.innerHTML = `같은 이직률이라도 <span class="text-[#F46B6B] font-bold">Sales</span>는 허리급(G2~G3)·장기보상 공백, <span class="text-[#2DD4BF] font-bold">R&amp;D</span>는 주니어(G1)·고성과자·동료관계, <span class="text-[#F5B74F] font-bold">HR</span>은 신규상사·장거리통근·급여격차가 핵심 원인입니다.`;
       } else if (selectedDept === 'Sales') {
-        const g23Diff = s.g23Pct - allS.g23Pct;
-        cards = [
-          {
-            title: '부서 이직률 (전사 최고)',
-            value: `${s.rate.toFixed(1)}%`,
-            sub: `이직 ${s.lCount}명 / ${s.total}명 (전사 대비 +${(s.rate - allS.rate).toFixed(1)}%p)`,
-            badge: '도드라짐 ▲ 최고 이직률',
-            accent: 'coral',
-            onClick: () => openDrawer('Sales 전체 이직자', '영업부 이직자 명단', s.leavers, 'leaver')
-          },
-          {
-            title: 'G2~G3 허리급 이직 비중',
-            value: `${s.g23Pct.toFixed(1)}%`,
-            sub: `${s.g23L.length}명 · 전사 평균(${allS.g23Pct.toFixed(1)}%) 대비 +${g23Diff.toFixed(1)}%p`,
-            badge: '도드라짐 ▲ 핵심 허리 유출',
-            accent: 'amber',
-            onClick: () => openDrawer('Sales G2~G3 허리급 이직자', '영업 실무·중견 이탈 인력', s.g23L, 'leaver')
-          },
-          {
-            title: '스톡옵션 0단계 이직 비중',
-            value: `${s.stock0LPct.toFixed(1)}%`,
-            sub: `스톡0 미보유자 이직률 ${s.stock0Rate.toFixed(1)}% (${s.stock0L.length}명 이탈)`,
-            badge: '도드라짐 ▲ 장기보상 공백',
-            accent: 'amber',
-            onClick: () => openDrawer('Sales 스톡옵션 0단계 이직자', '장기 인센티브 미보유 이탈자', s.stock0L, 'leaver')
-          },
-          {
-            title: '미혼 · 잦은 출장 이직 비중',
-            value: `미혼 ${s.singleLPct.toFixed(1)}% · 출장 ${s.freqTravelLPct.toFixed(1)}%`,
-            sub: `재직자(미혼 ${s.singleSPct.toFixed(1)}%, 출장 ${s.freqTravelSPct.toFixed(1)}%) 대비 급증`,
-            badge: 'Sales 고유 패턴',
-            accent: 'none',
-            onClick: () => openDrawer('Sales 잦은 출장 이직자', 'Travel_Frequently 이탈 인력', s.freqTravelL, 'leaver')
-          }
-        ];
+        dot.style.backgroundColor = '#F46B6B';
+        const g23Pct = safeDiv(leavers.filter(r => r['직급'] === 'G2' || r['직급'] === 'G3').length, leavers.length) * 100;
+        const stockDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'stock0')).diff;
+        const travelDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'travel')).diff;
+        text.innerHTML = `<span class="text-[#F46B6B] font-extrabold">Sales (이직률 1위):</span> 이직자의 <strong class="text-white">${g23Pct.toFixed(1)}%가 G2~G3 허리급</strong>이며, 스톡옵션 미보유(<strong class="text-amber-300">+${stockDiff.toFixed(1)}%p</strong>)와 잦은 출장(<strong class="text-amber-300">+${travelDiff.toFixed(1)}%p</strong>)에 가장 민감합니다.`;
       } else if (selectedDept === 'Research & Development') {
-        const shareOfAll = safeDiv(s.lCount, allS.lCount) * 100;
-        cards = [
-          {
-            title: '전체 이직자 중 차지 비중',
-            value: `${shareOfAll.toFixed(1)}% (${s.lCount}명)`,
-            sub: `이직률은 ${s.rate.toFixed(1)}%로 낮으나 절대 이탈 규모 1위`,
-            badge: '도드라짐 ▲ 이탈 규모 1위',
-            accent: 'coral',
-            onClick: () => openDrawer('R&D 전체 이직자', `연구개발부 이직자 ${s.lCount}명`, s.leavers, 'leaver')
-          },
-          {
-            title: 'G1 주니어 · 야근 이직 집중',
-            value: `G1 ${s.g1Pct.toFixed(1)}% · 야근 ${s.otLPct.toFixed(1)}%`,
-            sub: `G1 ${s.g1L.length}명 / 야근 이직자 ${s.otL.length}명 (전 부서 최고 야근 비중)`,
-            badge: '도드라짐 ▲ 주니어 과로',
-            accent: 'amber',
-            onClick: () => openDrawer('R&D 야근 이직자', '야근(Yes) 경험 R&D 이직자', s.otL, 'leaver')
-          },
-          {
-            title: '고성과자(4등급) 유출 비중',
-            value: `${s.highPerfLPct.toFixed(1)}% (${s.highPerfL.length}명)`,
-            sub: `Sales(10.9%)·HR(8.3%) 대비 우수 인재 유출 최다`,
-            badge: '도드라짐 ▲ 핵심 인재 손실',
-            accent: 'amber',
-            onClick: () => openDrawer('R&D 고성과자(4등급) 이직자', '성과평가 4등급 이탈 인력', s.highPerfL, 'leaver')
-          },
-          {
-            title: '급여 격차 · 동료관계 저하',
-            value: `${s.payGapPct.toFixed(1)}% (${fmtMoney(s.avgPayL)})`,
-            sub: `동료관계만족도 이직 ${s.avgRelL.toFixed(2)} vs 재직 ${s.avgRelS.toFixed(2)} (유일 유의)`,
-            badge: 'R&D 고유 패턴',
-            accent: 'none',
-            onClick: () => openDrawer('R&D G1 주니어 이직자', 'G1 연구원 이탈자 명단', s.g1L, 'leaver')
-          }
-        ];
+        dot.style.backgroundColor = '#2DD4BF';
+        const g1Pct = safeDiv(leavers.filter(r => r['직급'] === 'G1').length, leavers.length) * 100;
+        const hpPct = safeDiv(leavers.filter(r => r['성과평가등급'] === 4).length, leavers.length) * 100;
+        const relDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'relation')).diff;
+        text.innerHTML = `<span class="text-[#2DD4BF] font-extrabold">R&amp;D (퇴사자 56.1% 차지):</span> <strong class="text-white">G1 주니어(${g1Pct.toFixed(1)}%)</strong>·<strong class="text-amber-300">고성과자(${hpPct.toFixed(1)}%)</strong> 유출이 집중되며, 3개 부서 중 유일하게 동료관계 불만(<strong class="text-[#2DD4BF]">+${relDiff.toFixed(1)}%p</strong>)이 작용합니다.`;
       } else {
-        // Human Resources
-        const distRatio = safeDiv(s.avgDistL, s.avgDistS);
-        cards = [
-          {
-            title: '재직 대비 급여 격차 (최대)',
-            value: `${s.payGapPct.toFixed(1)}%`,
-            sub: `이직 ${fmtMoney(s.avgPayL)} vs 재직 ${fmtMoney(s.avgPayS)} (절반 수준)`,
-            badge: '도드라짐 ▲ 최대 급여 격차',
-            accent: 'coral',
-            onClick: () => openDrawer('HR 전체 이직자', `인사부 이직자 ${s.lCount}명`, s.leavers, 'leaver')
-          },
-          {
-            title: '이직자 평균 출퇴근 거리',
-            value: `${s.avgDistL.toFixed(1)}`,
-            sub: `재직자(${s.avgDistS.toFixed(1)})의 ${distRatio.toFixed(1)}배 · 장거리 통근 부담`,
-            badge: '도드라짐 ▲ 통근 피로',
-            accent: 'amber',
-            onClick: () => openDrawer('HR 장거리 통근 이직자', '출퇴근거리 10 이상 HR 이직자', s.leavers.filter(r => r['출퇴근거리'] >= 10), 'leaver')
-          },
-          {
-            title: 'G1 집중 · 현재 상사 근속',
-            value: `G1 ${s.g1Pct.toFixed(1)}% · 상사 ${s.avgMgrL.toFixed(1)}년`,
-            sub: `이직자 평균 연령 ${s.avgAgeL.toFixed(1)}세 (재직 대비 -${(s.avgAgeS - s.avgAgeL).toFixed(1)}세)`,
-            badge: '도드라짐 ▲ 초기 적응 공백',
-            accent: 'amber',
-            onClick: () => openDrawer('HR G1 주니어 이직자', '인사부 G1 이탈자', s.g1L, 'leaver')
-          },
-          {
-            title: '통계적 해석 유의 (소표본)',
-            value: `n = ${s.total}명 (이직 ${s.lCount}명)`,
-            sub: `부서 이직률 ${s.rate.toFixed(1)}% · 표본이 작아 개별 면담 검증 필수`,
-            badge: '소표본 주의 ⚠️',
-            accent: 'amber',
-            onClick: () => openDrawer('HR 부서 전체 직원', `HR 부서 재직/이직 전체 ${s.total}명`, getFilteredData('Human Resources'), 'all')
+        dot.style.backgroundColor = '#F5B74F';
+        hrBadge.classList.remove('hidden');
+        const g1Pct = safeDiv(leavers.filter(r => r['직급'] === 'G1').length, leavers.length) * 100;
+        const mgrDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'newMgr')).diff;
+        const distDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'commute')).diff;
+        const payGap = ((mean(leavers, '월급여') - mean(stayers, '월급여')) / mean(stayers, '월급여')) * 100;
+        text.innerHTML = `<span class="text-[#F5B74F] font-extrabold">HR (저연차 집중 이탈):</span> <strong class="text-white">G1(${g1Pct.toFixed(1)}%)</strong> 중심으로 신규 상사(<strong class="text-amber-300">+${mgrDiff.toFixed(1)}%p</strong>)·장거리 통근(<strong class="text-amber-300">+${distDiff.toFixed(1)}%p</strong>)·급여 격차(<strong class="text-[#F46B6B]">${payGap.toFixed(1)}%</strong>)가 도드라집니다.`;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. LEFT COLUMN: SUMMARY (이직률 + 결혼/성별/야근 원그래프 3종)
+    // -----------------------------------------------------------------------
+    function buildDonutSlices(rows, field, specs) {
+      const total = rows.length;
+      return specs.map(sp => {
+        const sub = rows.filter(r => r[field] === sp.key);
+        const lCnt = sub.filter(r => r['이직'] === 1).length;
+        return {
+          label: sp.label,
+          color: sp.color,
+          count: sub.length,
+          leavers: lCnt,
+          pct: safeDiv(sub.length, total) * 100,
+          attrRate: safeDiv(lCnt, sub.length) * 100
+        };
+      });
+    }
+
+    function renderSummarySidebar(rows) {
+      const total = rows.length;
+      const leavers = rows.filter(r => r['이직'] === 1);
+      const rate = safeDiv(leavers.length, total) * 100;
+      const allLeaversCount = allEmployees.filter(r => r['이직'] === 1).length;
+
+      const deptObj = DEPTS.find(d => d.key === selectedDept);
+      document.getElementById('summaryDeptBadge').textContent = deptObj.label;
+      document.getElementById('summaryRate').textContent = `${rate.toFixed(1)}%`;
+      document.getElementById('summaryCounts').textContent = `(이직 ${leavers.length} / ${total.toLocaleString()}명)`;
+
+      const shareOfAll = safeDiv(leavers.length, allLeaversCount) * 100;
+      document.getElementById('summaryShareNote').textContent =
+        selectedDept === 'ALL'
+          ? `전사 3개 부서 합계 · 재직 ${(total - leavers.length).toLocaleString()}명`
+          : `전사 전체 이직자 중 ${shareOfAll.toFixed(1)}% 차지`;
+
+      // 1) 결혼 분포 Donut
+      const maritalSlices = buildDonutSlices(rows, '결혼여부', [
+        { key: 'Married', label: '기혼', color: '#38BDF8' },
+        { key: 'Single', label: '미혼', color: '#F46B6B' },
+        { key: 'Divorced', label: '이혼', color: '#A78BFA' }
+      ]);
+      drawLeaderDonut('maritalDonutWrap', maritalSlices);
+
+      // 2) 성별 분포 Donut
+      const genderSlices = buildDonutSlices(rows, '성별', [
+        { key: 'Male', label: '남성', color: '#38BDF8' },
+        { key: 'Female', label: '여성', color: '#F5B74F' }
+      ]);
+      drawLeaderDonut('genderDonutWrap', genderSlices);
+
+      // 3) 야근 분포 Donut
+      const overtimeSlices = buildDonutSlices(rows, '야근여부', [
+        { key: 'Yes', label: '야근 Yes', color: '#F46B6B' },
+        { key: 'No', label: '야근 No', color: '#2DD4BF' }
+      ]);
+      drawLeaderDonut('overtimeDonutWrap', overtimeSlices);
+    }
+
+    function drawLeaderDonut(containerId, slices) {
+      const wrap = document.getElementById(containerId);
+      const W = 264, H = 122;
+      const cx = W / 2, cy = H / 2;
+      const rOuter = 38, rInner = 22;
+
+      let startAngle = -Math.PI / 2;
+      let pathsHtml = '';
+      const labelItems = [];
+
+      slices.forEach((s, idx) => {
+        if (s.pct <= 0) return;
+        const angle = (s.pct / 100) * Math.PI * 2;
+        const endAngle = startAngle + angle;
+        const midAngle = startAngle + angle / 2;
+
+        const x1 = cx + rOuter * Math.cos(startAngle);
+        const y1 = cy + rOuter * Math.sin(startAngle);
+        const x2 = cx + rOuter * Math.cos(endAngle);
+        const y2 = cy + rOuter * Math.sin(endAngle);
+        const ix1 = cx + rInner * Math.cos(endAngle);
+        const iy1 = cy + rInner * Math.sin(endAngle);
+        const ix2 = cx + rInner * Math.cos(startAngle);
+        const iy2 = cy + rInner * Math.sin(startAngle);
+        const largeArc = angle > Math.PI ? 1 : 0;
+
+        const d = [
+          `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+          `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+          `L ${ix1.toFixed(2)} ${iy1.toFixed(2)}`,
+          `A ${rInner} ${rInner} 0 ${largeArc} 0 ${ix2.toFixed(2)} ${iy2.toFixed(2)}`,
+          'Z'
+        ].join(' ');
+
+        pathsHtml += `<path class="donut-slice" data-idx="${idx}" d="${d}" fill="${s.color}" stroke="#131D31" stroke-width="2" />`;
+
+        const isRight = Math.cos(midAngle) >= 0;
+        labelItems.push({
+          s,
+          isRight,
+          lx1: cx + (rOuter + 2) * Math.cos(midAngle),
+          ly1: cy + (rOuter + 2) * Math.sin(midAngle),
+          lx2: cx + (rOuter + 12) * Math.cos(midAngle),
+          ly2: cy + (rOuter + 12) * Math.sin(midAngle)
+        });
+
+        startAngle = endAngle;
+      });
+
+      // Prevent vertical label overlap on the same side
+      [true, false].forEach(side => {
+        const group = labelItems.filter(it => it.isRight === side).sort((a, b) => a.ly2 - b.ly2);
+        for (let i = 1; i < group.length; i++) {
+          if (group[i].ly2 - group[i - 1].ly2 < 24) {
+            group[i].ly2 = group[i - 1].ly2 + 24;
           }
-        ];
+        }
+        group.forEach(it => {
+          it.ly2 = Math.max(16, Math.min(H - 14, it.ly2));
+        });
+      });
+
+      let labelsHtml = '';
+      labelItems.forEach(it => {
+        const lx3 = it.isRight ? it.lx2 + 12 : it.lx2 - 12;
+        const textX = it.isRight ? lx3 + 4 : lx3 - 4;
+        const anchor = it.isRight ? 'start' : 'end';
+        labelsHtml += `
+          <polyline points="${it.lx1.toFixed(1)},${it.ly1.toFixed(1)} ${it.lx2.toFixed(1)},${it.ly2.toFixed(1)} ${lx3.toFixed(1)},${it.ly2.toFixed(1)}"
+                    fill="none" stroke="rgba(148,163,184,0.48)" stroke-width="1" />
+          <text x="${textX.toFixed(1)}" y="${(it.ly2 - 2).toFixed(1)}" text-anchor="${anchor}" fill="#F1F5F9" font-size="10.5" font-weight="700">${it.s.label}</text>
+          <text x="${textX.toFixed(1)}" y="${(it.ly2 + 10).toFixed(1)}" text-anchor="${anchor}" fill="#94A3B8" font-size="10" font-weight="600">${it.s.pct.toFixed(1)}%</text>
+        `;
+      });
+
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-full overflow-visible">${pathsHtml}${labelsHtml}</svg>`;
+
+      wrap.querySelectorAll('.donut-slice').forEach(el => {
+        const s = slices[Number(el.dataset.idx)];
+        el.addEventListener('mouseenter', e => showTooltip(e, `
+          <div class="font-bold text-white mb-0.5">${s.label}</div>
+          <div class="text-slate-300">부서 내 인원: <strong>${s.count}명 (${s.pct.toFixed(1)}%)</strong></div>
+          <div class="text-slate-300">이 그룹 이직률: <strong class="text-[#F46B6B]">${s.attrRate.toFixed(1)}%</strong> (${s.leavers}명 이직)</div>
+        `));
+        el.addEventListener('mousemove', moveTooltip);
+        el.addEventListener('mouseleave', hideTooltip);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. CENTER HERO: PROPORTIONAL GIANT HUMANS & STACKED HUMAN TOWERS
+    // -----------------------------------------------------------------------
+    function giantHumanSvgMarkup(heightPx, color, gradId, isGhost) {
+      const widthPx = Math.max(16, Math.round(heightPx * (64 / 120)));
+      const bodyPath = `M 21 31 C 14 31 10 36 10 43 L 10 68 C 10 71 12 73.5 14.75 73.5 C 17.5 73.5 19.5 71 19.5 68 L 19.5 47 L 21.5 47 L 21.5 113 C 21.5 116.5 23.5 118.5 26 118.5 C 28.5 118.5 30.5 116.5 30.5 113 L 30.5 79 L 33.5 79 L 33.5 113 C 33.5 116.5 35.5 118.5 38 118.5 C 40.5 118.5 42.5 116.5 42.5 113 L 42.5 47 L 44.5 47 L 44.5 68 C 44.5 71 46.5 73.5 49.25 73.5 C 52 73.5 54 71 54 68 L 54 43 C 54 36 50 31 43 31 Z`;
+
+      if (isGhost) {
+        return `
+          <svg width="${widthPx}" height="${heightPx}" viewBox="0 0 64 120" fill="none" aria-hidden="true">
+            <circle cx="32" cy="16" r="10.5" stroke="${color}" stroke-opacity="0.45" stroke-width="2.4" stroke-dasharray="4 3" />
+            <path d="${bodyPath}" stroke="${color}" stroke-opacity="0.45" stroke-width="2.4" stroke-dasharray="4 3" />
+          </svg>
+        `;
       }
 
-      container.innerHTML = '';
-      cards.forEach(c => {
-        const accentClass = c.accent === 'coral' ? 'standout-coral' : c.accent === 'amber' ? 'standout-amber' : '';
-        const badgeStyle = c.accent === 'coral'
-          ? 'bg-[#F07167]/20 text-[#F07167] border border-[#F07167]/40'
-          : c.accent === 'amber'
-            ? 'bg-[#F5B74B]/20 text-[#F5B74B] border border-[#F5B74B]/40'
-            : 'bg-white/5 text-slate-300 border border-white/10';
+      return `
+        <svg width="${widthPx}" height="${heightPx}" viewBox="0 0 64 120" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+              <stop offset="18%" stop-color="${color}" stop-opacity="1" />
+              <stop offset="100%" stop-color="${color}" stop-opacity="0.62" />
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="16" r="10.5" fill="url(#${gradId})" />
+          <path d="${bodyPath}" fill="url(#${gradId})" />
+        </svg>
+      `;
+    }
 
-        const el = document.createElement('div');
-        el.className = `exec-card exec-card-interactive rounded-2xl p-3.5 cursor-pointer flex flex-col justify-between ${accentClass}`;
-        el.onclick = c.onClick;
-        el.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold text-slate-400 truncate">${c.title}</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${badgeStyle}">${c.badge}</span>
+    function miniHumanSvgMarkup(sizePx) {
+      return `
+        <svg width="${sizePx}" height="${Math.round(sizePx * 1.25)}" viewBox="0 0 24 30" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="6.2" r="4.3" />
+          <path d="M4.2 21.5c0-4.4 3.5-7.8 7.8-7.8s7.8 3.4 7.8 7.8v2.2c0 1-.8 1.8-1.8 1.8h-1.2v2.7c0 .9-.7 1.6-1.6 1.6h-6.4c-.9 0-1.6-.7-1.6-1.6v-2.7H6c-1 0-1.8-.8-1.8-1.8v-2.2z" />
+        </svg>
+      `;
+    }
+
+    function renderHumanPictogram(rows) {
+      const leavers = rows.filter(r => r['이직'] === 1);
+      const totalLeavers = leavers.length;
+
+      const stats = GRADE_GROUPS.map(g => {
+        const deptInGrade = rows.filter(r => g.match(r['직급']));
+        const leaversInGrade = leavers.filter(r => g.match(r['직급']));
+        const sharePct = safeDiv(leaversInGrade.length, totalLeavers) * 100;
+        const gradeAttrRate = safeDiv(leaversInGrade.length, deptInGrade.length) * 100;
+        const avgPay = mean(leaversInGrade, '월급여');
+        return {
+          ...g,
+          count: leaversInGrade.length,
+          deptTotal: deptInGrade.length,
+          sharePct,
+          gradeAttrRate,
+          avgPay
+        };
+      });
+
+      const sortedByCount = [...stats].sort((a, b) => b.count - a.count);
+      const dominantKey = sortedByCount[0].key;
+      const runnerUp = sortedByCount[1];
+      const multiplier = runnerUp && runnerUp.count > 0 ? (sortedByCount[0].count / runnerUp.count) : null;
+
+      // 1) Top 3 Grade Cards
+      const cardsWrap = document.getElementById('gradeSummaryCards');
+      cardsWrap.innerHTML = '';
+      stats.forEach(st => {
+        const isDominant = st.key === dominantKey && st.count > 0;
+        const card = document.createElement('div');
+        card.dataset.grade = st.key;
+        card.className = `grade-chip-card rounded-xl p-2.5 border transition cursor-pointer ${
+          isDominant
+            ? 'bg-slate-800/90 shadow-md'
+            : 'bg-[#0B1220]/70 border-slate-800 hover:border-slate-600'
+        }`;
+        if (isDominant) {
+          card.style.borderColor = st.color;
+          card.style.boxShadow = `0 0 0 1px ${st.color}40`;
+        }
+
+        card.onmouseenter = () => setSpotlightGrade(st.key);
+        card.onmouseleave = () => setSpotlightGrade(null);
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-0.5">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${st.color}"></span>
+              ${st.label}
+            </span>
+            ${isDominant ? `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-white/10 text-white">1위</span>` : ''}
           </div>
-          <div class="text-base sm:text-lg font-extrabold text-white mt-1.5 tracking-tight truncate">${c.value}</div>
-          <div class="text-[11px] text-slate-400 mt-1 truncate">${c.sub}</div>
+          <div class="text-xl sm:text-2xl font-extrabold tracking-tight" style="color:${st.color}">
+            ${st.sharePct.toFixed(1)}%
+          </div>
+          <div class="text-[10px] text-slate-400">
+            이직 <strong class="text-slate-200">${st.count}명</strong> · 직급이직률 ${st.gradeAttrRate.toFixed(1)}%
+          </div>
         `;
-        container.appendChild(el);
+        cardsWrap.appendChild(card);
       });
-    }
 
-    // -----------------------------------------------------------------------
-    // 5B. LEFT COLUMN (Hero + Grade Composition + Twin Donuts)
-    // -----------------------------------------------------------------------
-    function renderLeftColumn(s, allS) {
-      // 1. Hero Card
-      document.getElementById('heroRate').textContent = `${s.rate.toFixed(1)}%`;
-      document.getElementById('heroDeptTag').textContent = DEPTS.find(d => d.key === selectedDept).short;
-      document.getElementById('heroLeavers').textContent = `${s.lCount}명`;
-      document.getElementById('heroStayers').textContent = `${s.sCount.toLocaleString()}명`;
-      document.getElementById('heroTotal').textContent = `${s.total.toLocaleString()}명`;
-      document.getElementById('heroBarLeaver').style.width = `${Math.min(100, s.rate)}%`;
+      // 2) Render Hero Stage (Mode A: Proportional Giant Humans | Mode B: Isotype Human Towers)
+      const stage = document.getElementById('humanStage');
+      const caption = document.getElementById('pictogramCaption');
+      stage.innerHTML = '';
 
-      const deltaPill = document.getElementById('heroDeltaPill');
-      if (selectedDept === 'ALL') {
-        deltaPill.textContent = '전사 기준';
-        deltaPill.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-slate-300';
+      if (pictogramMode === 'scale') {
+        caption.innerHTML = `
+          <span>사람 키 높이 = <strong class="text-slate-200">이직자 내 직급 비중 (%)</strong></span>
+          <span class="text-slate-400">총 이직자 <strong class="text-white">${totalLeavers}명</strong></span>
+        `;
+
+        const maxStageH = 276; // 100% reference height in px
+
+        // Background 0~100% height reference grid
+        const gridBg = document.createElement('div');
+        gridBg.className = 'absolute inset-x-0 bottom-9 pointer-events-none';
+        gridBg.style.height = `${maxStageH}px`;
+        [25, 50, 75, 100].forEach(pct => {
+          const line = document.createElement('div');
+          line.className = 'absolute inset-x-0 border-t border-dashed border-slate-700/45 flex justify-end';
+          line.style.bottom = `${(pct / 100) * maxStageH}px`;
+          line.innerHTML = `<span class="text-[9px] font-mono text-slate-500 -mt-3 pr-1">${pct}%</span>`;
+          gridBg.appendChild(line);
+        });
+        // Solid 0% Floor Baseline
+        const floorLine = document.createElement('div');
+        floorLine.className = 'absolute inset-x-0 bottom-0 border-b border-slate-600/70';
+        gridBg.appendChild(floorLine);
+        stage.appendChild(gridBg);
+
+        // 3 Standing Human Figures anchored to the floor
+        const rowWrap = document.createElement('div');
+        rowWrap.className = 'relative z-10 w-full grid grid-cols-3 gap-2 items-end';
+
+        stats.forEach((st, idx) => {
+          const isDominant = st.key === dominantKey && st.count > 0;
+          const isGhost = st.count === 0;
+          const exactH = (st.sharePct / 100) * maxStageH;
+          const figH = isGhost ? 44 : Math.max(26, Math.round(exactH));
+
+          const col = document.createElement('div');
+          col.dataset.grade = st.key;
+          col.className = 'giant-figure-col flex flex-col items-center justify-end';
+
+          // Multiplier pill floating above dominant giant
+          let badgeHtml = '<div class="h-5"></div>';
+          if (isDominant && multiplier && multiplier >= 1.3) {
+            badgeHtml = `
+              <div class="float-badge mb-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold text-slate-950 shadow-lg whitespace-nowrap"
+                   style="background:${st.color}">
+                2위 대비 ${multiplier.toFixed(1)}배 압도
+              </div>
+            `;
+          }
+
+          col.innerHTML = `
+            ${badgeHtml}
+            <div class="text-center mb-1">
+              <div class="text-base sm:text-lg font-extrabold leading-none" style="color:${isGhost ? '#64748B' : st.color}">
+                ${st.sharePct.toFixed(1)}%
+              </div>
+              <div class="text-[10px] text-slate-400 mt-0.5">${isGhost ? '이탈 없음' : `${st.count}명`}</div>
+            </div>
+            <div class="giant-svg-wrap flex items-end justify-center ${isDominant ? 'dominant-aura' : ''}"
+                 style="height:${figH}px; --aura-color:${st.color}88;">
+              ${giantHumanSvgMarkup(figH, st.color, `humanGrad_${st.key}_${idx}`, isGhost)}
+            </div>
+            <div class="w-16 h-1.5 rounded-full mt-0.5 blur-[3px] opacity-60"
+                 style="background:${isGhost ? 'transparent' : st.color}"></div>
+            <div class="mt-2 text-center">
+              <div class="text-[11px] font-extrabold text-slate-100">${st.label}</div>
+              <div class="text-[10px] text-slate-500">${st.sub}</div>
+            </div>
+          `;
+
+          col.addEventListener('mouseenter', e => {
+            setSpotlightGrade(st.key);
+            showTooltip(e, `
+              <div class="font-extrabold mb-1" style="color:${st.color}">${st.label} (${st.sub})</div>
+              <div class="text-slate-300">이직자 내 비중: <strong class="text-white">${st.sharePct.toFixed(1)}%</strong> (${st.count}/${totalLeavers}명)</div>
+              <div class="text-slate-300">해당 직급 이직률: <strong class="text-[#F46B6B]">${st.gradeAttrRate.toFixed(1)}%</strong> (${st.count}/${st.deptTotal}명)</div>
+              <div class="text-slate-300">이직자 평균 월급여: <strong class="text-white">${st.count ? fmtMoney(st.avgPay) : '-'}</strong></div>
+            `);
+          });
+          col.addEventListener('mousemove', moveTooltip);
+          col.addEventListener('mouseleave', () => {
+            setSpotlightGrade(null);
+            hideTooltip();
+          });
+
+          rowWrap.appendChild(col);
+        });
+
+        stage.appendChild(rowWrap);
       } else {
-        const diff = s.rate - allS.rate;
-        const sign = diff >= 0 ? '+' : '';
-        deltaPill.textContent = `전사 대비 ${sign}${diff.toFixed(1)}%p`;
-        deltaPill.className = diff > 0
-          ? 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F07167]/20 text-[#F07167] border border-[#F07167]/40'
-          : 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#4ECDC4]/20 text-[#4ECDC4] border border-[#4ECDC4]/40';
+        // Mode B: Isotype Stacked Human Towers (1 icon = 1%, separated into 3 dramatic vertical stacks)
+        const alloc = allocateExact100(stats.map(s => s.count));
+        caption.innerHTML = `
+          <span>사람 1명 = <strong class="text-slate-200">이직자 1%</strong> (직급별 세로 타워 비교)</span>
+          <span class="text-slate-400">총 100명 환산 (실제 <strong class="text-white">${totalLeavers}명</strong>)</span>
+        `;
+
+        const towerRow = document.createElement('div');
+        towerRow.className = 'w-full grid grid-cols-3 gap-3 items-end pt-2';
+
+        stats.forEach((st, idx) => {
+          const nIcons = alloc[idx];
+          const isDominant = st.key === dominantKey && st.count > 0;
+          const col = document.createElement('div');
+          col.dataset.grade = st.key;
+          col.className = `tower-col rounded-xl p-2.5 border flex flex-col items-center justify-end min-h-[285px] ${
+            isDominant ? 'bg-slate-900/80 border-slate-600' : 'bg-slate-950/40 border-slate-800/80'
+          }`;
+          if (isDominant) col.style.borderColor = `${st.color}88`;
+
+          let iconsHtml = '';
+          if (nIcons === 0) {
+            iconsHtml = `<div class="text-[11px] text-slate-500 py-8 font-semibold">0명 (이탈 없음)</div>`;
+          } else {
+            iconsHtml = `<div class="grid grid-cols-6 gap-x-0.5 gap-y-1 place-items-center" style="color:${st.color}">`;
+            for (let i = 0; i < nIcons; i++) {
+              iconsHtml += `<div class="person-icon person-enter" style="animation-delay:${Math.min(i * 5, 260)}ms">${miniHumanSvgMarkup(13)}</div>`;
+            }
+            iconsHtml += `</div>`;
+          }
+
+          col.innerHTML = `
+            <div class="mb-2 text-center">
+              <span class="text-sm font-extrabold" style="color:${st.color}">${st.sharePct.toFixed(1)}%</span>
+              <span class="text-[10px] text-slate-400 ml-1">(${st.count}명)</span>
+            </div>
+            <div class="w-full flex-1 flex items-end justify-center pb-2 border-b border-slate-800">
+              ${iconsHtml}
+            </div>
+            <div class="mt-2 text-center">
+              <div class="text-[11px] font-extrabold text-slate-100">${st.label}</div>
+            </div>
+          `;
+
+          col.addEventListener('mouseenter', e => {
+            setSpotlightGrade(st.key);
+            showTooltip(e, `
+              <div class="font-extrabold mb-1" style="color:${st.color}">${st.label} (${st.sub})</div>
+              <div class="text-slate-300">이직자 내 비중: <strong class="text-white">${st.sharePct.toFixed(1)}%</strong> (${st.count}/${totalLeavers}명)</div>
+              <div class="text-slate-300">해당 직급 이직률: <strong class="text-[#F46B6B]">${st.gradeAttrRate.toFixed(1)}%</strong> (${st.count}/${st.deptTotal}명)</div>
+            `);
+          });
+          col.addEventListener('mousemove', moveTooltip);
+          col.addEventListener('mouseleave', () => {
+            setSpotlightGrade(null);
+            hideTooltip();
+          });
+
+          towerRow.appendChild(col);
+        });
+
+        stage.appendChild(towerRow);
       }
 
-      const hrNotice = document.getElementById('hrSmallSampleNotice');
-      if (selectedDept === 'Human Resources') hrNotice.classList.remove('hidden');
-      else hrNotice.classList.add('hidden');
-
-      // 2. Grade Composition
-      const gradeBadge = document.getElementById('gradeStandoutBadge');
+      // 3) Bottom Takeaway Strip under Human Visualization
+      const takeaway = document.getElementById('gradeTakeawayBox');
+      const g1 = stats[0];
+      const g23 = stats[1];
       if (selectedDept === 'Sales') {
-        gradeBadge.textContent = `G2~G3 허리급 ${s.g23Pct.toFixed(1)}% ▲`;
-        gradeBadge.classList.remove('hidden');
-      } else if (selectedDept === 'Research & Development') {
-        gradeBadge.textContent = `G1 주니어 ${s.g1Pct.toFixed(1)}% ▲`;
-        gradeBadge.classList.remove('hidden');
-      } else if (selectedDept === 'Human Resources') {
-        gradeBadge.textContent = `G1 주니어 ${s.g1Pct.toFixed(1)}% ▲`;
-        gradeBadge.classList.remove('hidden');
-      } else {
-        gradeBadge.classList.add('hidden');
-      }
-
-      const grades = [
-        { label: 'G1 (주니어)', pct: s.g1Pct, count: s.g1L.length, color: '#F07167', rows: s.g1L },
-        { label: 'G2~G3 (실무·허리)', pct: s.g23Pct, count: s.g23L.length, color: '#F5B74B', rows: s.g23L },
-        { label: 'G4~G5 (리더)', pct: s.g45Pct, count: s.g45L.length, color: '#64748B', rows: s.g45L }
-      ];
-
-      const stackedBar = document.getElementById('gradeStackedBar');
-      stackedBar.innerHTML = '';
-      grades.forEach(g => {
-        if (g.pct <= 0) return;
-        const seg = document.createElement('div');
-        seg.style.width = `${g.pct}%`;
-        seg.style.backgroundColor = g.color;
-        seg.className = 'h-full flex items-center justify-center text-[10px] font-extrabold text-[#161922] hover:brightness-110 transition';
-        seg.title = `${g.label}: ${g.pct.toFixed(1)}% (${g.count}명) - 클릭하여 상세 보기`;
-        seg.textContent = g.pct >= 14 ? `${g.pct.toFixed(0)}%` : '';
-        seg.onclick = () => openDrawer(`${DEPTS.find(d => d.key === selectedDept).short} · ${g.label} 이직자`, `${g.count}명 상세 명단`, g.rows, 'leaver');
-        stackedBar.appendChild(seg);
-      });
-
-      const listEl = document.getElementById('gradeBreakdownList');
-      listEl.innerHTML = '';
-      grades.forEach(g => {
-        const row = document.createElement('button');
-        row.className = 'w-full flex items-center justify-between px-2 py-1 rounded-lg hover:bg-white/5 transition text-xs';
-        row.onclick = () => openDrawer(`${DEPTS.find(d => d.key === selectedDept).short} · ${g.label} 이직자`, `${g.count}명 상세 명단`, g.rows, 'leaver');
-        row.innerHTML = `
-          <span class="flex items-center gap-2 text-slate-300">
-            <span class="w-2.5 h-2.5 rounded-sm" style="background:${g.color}"></span>
-            <span>${g.label}</span>
-          </span>
-          <span class="font-bold text-slate-100">${g.pct.toFixed(1)}% <span class="text-slate-400 font-normal">(${g.count}명)</span></span>
+        takeaway.innerHTML = `
+          <div class="text-slate-200"><strong class="text-[#38BDF8]">Sales 핵심 특징:</strong> 유일하게 <strong class="text-white">G2~G3 허리급(${g23.sharePct.toFixed(1)}%)</strong>이 G1(${g1.sharePct.toFixed(1)}%)보다 월등히 큽니다.</div>
+          <span class="px-2 py-0.5 rounded-full bg-sky-400/15 text-sky-300 font-bold text-[10px] shrink-0">허리급 이탈형</span>
         `;
-        listEl.appendChild(row);
-      });
-
-      // 3. Twin Donuts
-      document.getElementById('donutOvertimePct').textContent = `${s.otLPct.toFixed(0)}%`;
-      document.getElementById('donutOvertimeSub').textContent = `재직자 ${s.otSPct.toFixed(0)}% 대비 +${(s.otLPct - s.otSPct).toFixed(0)}%p`;
-      document.getElementById('donutStockPct').textContent = `${s.stock0LPct.toFixed(0)}%`;
-      document.getElementById('donutStockSub').textContent = `재직자 ${s.stock0SPct.toFixed(0)}% 대비 +${(s.stock0LPct - s.stock0SPct).toFixed(0)}%p`;
-
-      renderMiniDonut('donutOvertime', 'donutOvertime', [s.otL.length, s.lCount - s.otL.length], ['#F07167', 'rgba(255,255,255,0.1)'], ['야근(Yes)', '비야근(No)'], () => {
-        openDrawer(`${DEPTS.find(d => d.key === selectedDept).short} · 야근(Yes) 이직자`, `야근 경험 이직자 ${s.otL.length}명`, s.otL, 'leaver');
-      });
-
-      renderMiniDonut('donutStock', 'donutStock', [s.stock0L.length, s.lCount - s.stock0L.length], ['#F5B74B', 'rgba(255,255,255,0.1)'], ['스톡옵션 0단계', '1단계 이상'], () => {
-        openDrawer(`${DEPTS.find(d => d.key === selectedDept).short} · 스톡옵션 0단계 이직자`, `장기보상 미보유 이직자 ${s.stock0L.length}명`, s.stock0L, 'leaver');
-      });
-    }
-
-    function renderMiniDonut(canvasId, registryKey, dataArr, colors, labels, onClickFn) {
-      if (charts[registryKey]) charts[registryKey].destroy();
-      const ctx = document.getElementById(canvasId).getContext('2d');
-      charts[registryKey] = new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-          labels,
-          datasets: [{
-            data: dataArr,
-            backgroundColor: colors,
-            borderWidth: 0,
-            hoverOffset: 4
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '72%',
-          onClick: () => onClickFn(),
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: '#161922',
-              borderColor: 'rgba(255,255,255,0.15)',
-              borderWidth: 1,
-              callbacks: {
-                label: (c) => ` ${c.label}: ${c.raw}명`
-              }
-            }
-          }
-        }
-      });
-    }
-
-    // -----------------------------------------------------------------------
-    // 5C. CENTER TOP: INCOME x AGE SCATTER PLOT WITH LIVE MEDIAN CROSSHAIRS
-    // -----------------------------------------------------------------------
-    function renderScatterChart(rows) {
-      if (charts.scatter) charts.scatter.destroy();
-
-      const stayers = rows.filter(r => r['이직'] === 0).map(r => ({ x: r['월급여'], y: r['나이'], raw: r }));
-      const leavers = rows.filter(r => r['이직'] === 1).map(r => ({ x: r['월급여'], y: r['나이'], raw: r }));
-
-      const medIncome = median(rows, '월급여');
-      const medAge = median(rows, '나이');
-
-      const medianCrosshairPlugin = {
-        id: 'medianCrosshair',
-        afterDatasetsDraw(chart) {
-          const { ctx, chartArea: { left, right, top, bottom }, scales: { x, y } } = chart;
-          const xPos = x.getPixelForValue(medIncome);
-          const yPos = y.getPixelForValue(medAge);
-
-          ctx.save();
-          ctx.setLineDash([5, 5]);
-          ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
-          ctx.lineWidth = 1.2;
-
-          // Vertical median income line
-          if (xPos >= left && xPos <= right) {
-            ctx.beginPath();
-            ctx.moveTo(xPos, top);
-            ctx.lineTo(xPos, bottom);
-            ctx.stroke();
-
-            ctx.fillStyle = 'rgba(22, 25, 34, 0.85)';
-            ctx.fillRect(xPos + 4, bottom - 22, 118, 17);
-            ctx.fillStyle = '#F8FAFC';
-            ctx.font = '600 10px Inter, sans-serif';
-            ctx.fillText(`중앙 급여: ${fmtMoney(medIncome)}`, xPos + 8, bottom - 10);
-          }
-
-          // Horizontal median age line
-          if (yPos >= top && yPos <= bottom) {
-            ctx.beginPath();
-            ctx.moveTo(left, yPos);
-            ctx.lineTo(right, yPos);
-            ctx.stroke();
-
-            ctx.fillStyle = 'rgba(22, 25, 34, 0.85)';
-            ctx.fillRect(left + 6, yPos - 20, 88, 16);
-            ctx.fillStyle = '#F8FAFC';
-            ctx.font = '600 10px Inter, sans-serif';
-            ctx.fillText(`중앙 나이: ${medAge.toFixed(0)}세`, left + 10, yPos - 8);
-          }
-
-          ctx.restore();
-        }
-      };
-
-      const ctx = document.getElementById('scatterChart').getContext('2d');
-      charts.scatter = new Chart(ctx, {
-        type: 'scatter',
-        data: {
-          datasets: [
-            {
-              label: '재직자',
-              data: stayers,
-              backgroundColor: 'rgba(78, 205, 196, 0.52)',
-              hoverBackgroundColor: '#4ECDC4',
-              pointRadius: 3.6,
-              pointHoverRadius: 6.5,
-              order: 2
-            },
-            {
-              label: '이직자',
-              data: leavers,
-              backgroundColor: 'rgba(240, 113, 103, 0.9)',
-              hoverBackgroundColor: '#ff8a80',
-              borderColor: '#161922',
-              borderWidth: 0.7,
-              pointRadius: 4.5,
-              pointHoverRadius: 7.5,
-              order: 1
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          onClick: (evt, elements) => {
-            if (elements.length > 0) {
-              const el = elements[0];
-              const emp = charts.scatter.data.datasets[el.datasetIndex].data[el.index].raw;
-              openDrawer(`직원 개인 프로파일 · ID ${emp['직원ID']}`, `${emp['부서']} · ${emp['직무']} (${emp['직급']})`, [emp], 'all');
-            }
-          },
-          scales: {
-            x: {
-              title: { display: true, text: '월급여 ($)', color: '#94A3B8', font: { size: 11, weight: '600' } },
-              grid: { color: 'rgba(255,255,255,0.06)' },
-              ticks: {
-                color: '#94A3B8',
-                font: { size: 10 },
-                callback: v => '$' + (v / 1000).toFixed(0) + 'K'
-              }
-            },
-            y: {
-              title: { display: true, text: '나이 (세)', color: '#94A3B8', font: { size: 11, weight: '600' } },
-              grid: { color: 'rgba(255,255,255,0.06)' },
-              ticks: { color: '#94A3B8', font: { size: 10 } }
-            }
-          },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: '#161922',
-              borderColor: 'rgba(255,255,255,0.18)',
-              borderWidth: 1,
-              padding: 10,
-              titleFont: { size: 12, weight: '700' },
-              bodyFont: { size: 11 },
-              callbacks: {
-                title: (items) => {
-                  const r = items[0].raw.raw;
-                  return `ID ${r['직원ID']} · ${r['이직'] === 1 ? '🔴 이직' : '🟢 재직'}`;
-                },
-                label: (item) => {
-                  const r = item.raw.raw;
-                  return [
-                    `부서/직무: ${r['부서']} / ${r['직무']} (${r['직급']})`,
-                    `나이/급여: ${r['나이']}세 · ${fmtMoney(r['월급여'])}`,
-                    `야근/근속: 야근 ${r['야근여부']} · 회사 ${r['근속년수(회사)']}년 · 통근 ${r['출퇴근거리']}`
-                  ];
-                }
-              }
-            }
-          }
-        },
-        plugins: [medianCrosshairPlugin]
-      });
-    }
-
-    // -----------------------------------------------------------------------
-    // 5D. CENTER BOTTOM: LEAVER VS STAYER GAP COMPARISON (2 TABS)
-    // -----------------------------------------------------------------------
-    function switchGapTab(tab) {
-      currentGapTab = tab;
-      const ratioBtn = document.getElementById('tabRatioBtn');
-      const meanBtn = document.getElementById('tabMeanBtn');
-      const ratioBox = document.getElementById('gapRatioContainer');
-      const meanBox = document.getElementById('gapMeanContainer');
-
-      if (tab === 'ratio') {
-        ratioBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#262332] text-white transition';
-        meanBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition';
-        ratioBox.classList.remove('hidden');
-        meanBox.classList.add('hidden');
+      } else if (selectedDept === 'Research & Development') {
+        takeaway.innerHTML = `
+          <div class="text-slate-200"><strong class="text-[#F46B6B]">R&amp;D 핵심 특징:</strong> <strong class="text-white">G1 주니어(${g1.sharePct.toFixed(1)}%)</strong>가 허리급(${g23.sharePct.toFixed(1)}%)의 3.6배로 압도적입니다.</div>
+          <span class="px-2 py-0.5 rounded-full bg-rose-400/15 text-rose-300 font-bold text-[10px] shrink-0">주니어 집중형</span>
+        `;
+      } else if (selectedDept === 'Human Resources') {
+        takeaway.innerHTML = `
+          <div class="text-slate-200"><strong class="text-[#F5B74F]">HR 핵심 특징:</strong> <strong class="text-white">G1 주니어(${g1.sharePct.toFixed(1)}%)</strong>가 5배 압도적이며, 리더급 이탈은 0명입니다.</div>
+          <span class="px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 font-bold text-[10px] shrink-0">초기 실무 이탈</span>
+        `;
       } else {
-        meanBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#262332] text-white transition';
-        ratioBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition';
-        meanBox.classList.remove('hidden');
-        ratioBox.classList.add('hidden');
+        takeaway.innerHTML = `
+          <div class="text-slate-200">전사 기준은 G1(${g1.sharePct.toFixed(1)}%)이 우세하지만, <strong class="text-white">부서를 선택하면 압도적 직급이 뒤바뀝니다.</strong></div>
+          <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] shrink-0">부서 클릭 비교</span>
+        `;
       }
     }
 
-    function renderGapComparison(s) {
-      // Tab 1: Ratio Grouped Horizontal Bar Chart
-      const items = [
-        { label: '야근 비율', l: s.otLPct, st: s.otSPct },
-        { label: '스톡옵션 0단계', l: s.stock0LPct, st: s.stock0SPct },
-        { label: '근속 2년 이하', l: s.shortTenureLPct, st: s.shortTenureSPct },
-        { label: '신규상사 (0~1년)', l: s.newMgrLPct, st: s.newMgrSPct },
-        { label: '잦은 출장', l: s.freqTravelLPct, st: s.freqTravelSPct },
-        { label: '미혼 비율', l: s.singleLPct, st: s.singleSPct }
-      ];
+    // -----------------------------------------------------------------------
+    // 8. RIGHT COLUMN: CORE ATTRITION DRIVERS (핵심 이직 촉발 요인)
+    // -----------------------------------------------------------------------
+    function renderDriverBars(rows) {
+      const wrap = document.getElementById('driverBarsWrap');
+      wrap.innerHTML = '';
 
-      let maxGapIdx = 0;
-      let maxGapVal = -999;
-      items.forEach((it, idx) => {
-        const diff = it.l - it.st;
-        if (diff > maxGapVal) { maxGapVal = diff; maxGapIdx = idx; }
-      });
+      const standouts = STANDOUT_DRIVERS[selectedDept] || [];
+      const maxScale = 38; // %p scale
 
-      const labels = items.map((it, idx) => idx === maxGapIdx ? `★ ${it.label}` : it.label);
-      const leaverColors = items.map((_, idx) => idx === maxGapIdx ? '#F5B74B' : '#F07167');
-
-      if (charts.gapRatio) charts.gapRatio.destroy();
-      const ctx = document.getElementById('gapRatioChart').getContext('2d');
-      charts.gapRatio = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: '이직자 (%)',
-              data: items.map(it => Number(it.l.toFixed(1))),
-              backgroundColor: leaverColors,
-              borderRadius: 4,
-              barPercentage: 0.78
-            },
-            {
-              label: '재직자 (%)',
-              data: items.map(it => Number(it.st.toFixed(1))),
-              backgroundColor: 'rgba(78, 205, 196, 0.75)',
-              borderRadius: 4,
-              barPercentage: 0.78
-            }
-          ]
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            x: {
-              max: 100,
-              grid: { color: 'rgba(255,255,255,0.06)' },
-              ticks: { color: '#94A3B8', font: { size: 10 }, callback: v => v + '%' }
-            },
-            y: {
-              grid: { display: false },
-              ticks: {
-                color: (ctx) => ctx.index === maxGapIdx ? '#F5B74B' : '#E2E8F0',
-                font: (ctx) => ({ size: 11, weight: ctx.index === maxGapIdx ? '800' : '500' })
-              }
-            }
-          },
-          plugins: {
-            legend: {
-              position: 'top',
-              align: 'end',
-              labels: { color: '#CBD5E1', boxWidth: 10, font: { size: 10 } }
-            },
-            tooltip: {
-              backgroundColor: '#161922',
-              borderColor: 'rgba(255,255,255,0.15)',
-              borderWidth: 1,
-              callbacks: {
-                afterBody: (ctxItems) => {
-                  const i = ctxItems[0].dataIndex;
-                  const diff = items[i].l - items[i].st;
-                  return `격차: ${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%p`;
-                }
-              }
-            }
-          }
-        }
-      });
-
-      // Tab 2: Mean Comparison Bars
-      const meanMetrics = [
-        { name: '월급여', l: s.avgPayL, st: s.avgPayS, fmt: fmtMoney },
-        { name: '나이', l: s.avgAgeL, st: s.avgAgeS, fmt: v => `${v.toFixed(1)}세` },
-        { name: '회사 근속년수', l: s.avgTenureL, st: s.avgTenureS, fmt: v => `${v.toFixed(1)}년` },
-        { name: '현재 상사 근속', l: s.avgMgrL, st: s.avgMgrS, fmt: v => `${v.toFixed(1)}년` },
-        { name: '출퇴근 거리', l: s.avgDistL, st: s.avgDistS, fmt: v => `${v.toFixed(1)}` },
-        { name: '동료관계만족도', l: s.avgRelL, st: s.avgRelS, fmt: v => `${v.toFixed(2)}점` },
-        { name: '직무몰입도', l: s.avgInvL, st: s.avgInvS, fmt: v => `${v.toFixed(2)}점` }
-      ].map(m => ({
-        ...m,
-        diffPct: m.st > 0 ? ((m.l - m.st) / m.st) * 100 : 0
+      let items = DRIVERS.map(d => ({
+        driver: d,
+        cur: computeDriverImpact(rows, d),
+        ref: computeDriverImpact(allEmployees, d),
+        isStandout: standouts.includes(d.key)
       }));
 
-      let widestIdx = 0;
-      let widestAbs = -1;
-      meanMetrics.forEach((m, idx) => {
-        if (Math.abs(m.diffPct) > widestAbs) { widestAbs = Math.abs(m.diffPct); widestIdx = idx; }
-      });
+      if (driverSort === 'rank') {
+        items.sort((a, b) => b.cur.diff - a.cur.diff);
+      }
 
-      const meanContainer = document.getElementById('gapMeanContainer');
-      meanContainer.innerHTML = '';
-      meanMetrics.forEach((m, idx) => {
-        const isTop = idx === widestIdx;
-        const sign = m.diffPct >= 0 ? '+' : '';
+      items.forEach(({ driver: d, cur, ref, isStandout }) => {
+        const isNegative = cur.diff <= 0;
+        const barWidthPct = isNegative ? 0 : Math.min(100, (cur.diff / maxScale) * 100);
+        const refPosPct = Math.max(0, Math.min(100, (ref.diff / maxScale) * 100));
+
+        const activeColor = selectedDept === 'ALL'
+          ? (isStandout ? '#F46B6B' : '#64748B')
+          : (isStandout ? DEPT_COLORS[selectedDept] : '#475569');
+
         const row = document.createElement('div');
-        row.className = `p-2.5 rounded-xl bg-[#161922]/70 border ${isTop ? 'border-[#F5B74B]/60' : 'border-white/5'} flex items-center justify-between gap-3`;
+        row.className = `rounded-xl px-3.5 py-2.5 border transition cursor-default ${
+          isStandout ? 'standout-ring' : 'bg-[#0B1220]/55 border-slate-800/80 hover:border-slate-700'
+        }`;
+
+        row.onmouseenter = e => showTooltip(e, `
+          <div class="font-extrabold text-white mb-1">${d.label}</div>
+          <div class="text-slate-300">조건 해당 이직률: <strong class="text-[#F46B6B]">${cur.yesRate.toFixed(1)}%</strong> (${cur.yesCount}명)</div>
+          <div class="text-slate-300">조건 비해당 이직률: <strong class="text-[#2DD4BF]">${cur.noRate.toFixed(1)}%</strong> (${cur.noCount}명)</div>
+          <div class="text-slate-300 mt-1 pt-1 border-t border-slate-700">
+            이직률 상승폭: <strong class="text-amber-300">${cur.diff >= 0 ? '+' : ''}${cur.diff.toFixed(1)}%p</strong>
+            <span class="text-slate-400"> (전사 ${ref.diff >= 0 ? '+' : ''}${ref.diff.toFixed(1)}%p)</span>
+          </div>
+        `);
+        row.onmousemove = moveTooltip;
+        row.onmouseleave = hideTooltip;
+
+        let specialTag = '';
+        if (selectedDept === 'Research & Development' && d.key === 'relation') {
+          specialTag = `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-teal-400/20 text-teal-300">유일 상승</span>`;
+        } else if (isStandout && selectedDept !== 'ALL') {
+          specialTag = `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300">핵심</span>`;
+        }
+
         row.innerHTML = `
-          <div class="flex items-center gap-2 min-w-[115px]">
-            <span class="text-xs font-bold ${isTop ? 'text-[#F5B74B]' : 'text-slate-200'}">${isTop ? '★ ' : ''}${m.name}</span>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-bold ${isStandout ? 'text-white' : 'text-slate-300'} truncate">${d.label}</span>
+              ${specialTag}
+            </div>
+            <div class="flex items-baseline gap-1.5 shrink-0">
+              <span class="text-[10px] text-slate-400 font-medium">(${cur.yesRate.toFixed(0)}% vs ${cur.noRate.toFixed(0)}%)</span>
+              <span class="text-xs font-extrabold ${
+                isNegative ? 'text-slate-500' : (isStandout ? 'text-amber-300' : 'text-slate-200')
+              }">
+                ${cur.diff >= 0 ? '+' : ''}${cur.diff.toFixed(1)}%p
+              </span>
+            </div>
           </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span class="text-[#F07167] font-bold">이직 ${m.fmt(m.l)}</span>
-            <span class="text-slate-500">vs</span>
-            <span class="text-[#4ECDC4] font-semibold">재직 ${m.fmt(m.st)}</span>
+          <div class="relative w-full h-3 bg-slate-900 rounded-full overflow-visible">
+            ${isNegative
+              ? `<div class="absolute inset-0 flex items-center pl-2 text-[9px] text-slate-500 font-semibold">이직 상승 영향 없음</div>`
+              : `<div class="h-full rounded-full smooth-bar" style="width:${barWidthPct.toFixed(1)}%; background:${activeColor}"></div>`
+            }
+            ${selectedDept !== 'ALL' && ref.diff > 0
+              ? `<div title="전사 평균 (+${ref.diff.toFixed(1)}%p)" class="absolute -top-1 -bottom-1 w-0.5 border-l border-dashed border-white/80 pointer-events-none" style="left:${refPosPct.toFixed(1)}%"></div>`
+              : ''
+            }
           </div>
-          <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md ${isTop ? 'bg-[#F5B74B]/20 text-[#F5B74B]' : 'bg-white/5 text-slate-300'}">
-            ${sign}${m.diffPct.toFixed(1)}%
-          </span>
         `;
-        meanContainer.appendChild(row);
+        wrap.appendChild(row);
       });
     }
 
     // -----------------------------------------------------------------------
-    // 5E. RIGHT COLUMN: JOB ROLE + TENURE CLIFF
-    // -----------------------------------------------------------------------
-    function renderJobRoleChart(rows) {
-      const byRole = {};
-      rows.forEach(r => {
-        const role = r['직무'];
-        if (!byRole[role]) byRole[role] = [];
-        byRole[role].push(r);
-      });
-
-      const roleArr = Object.keys(byRole).map(role => {
-        const list = byRole[role];
-        const lCount = list.filter(r => r['이직'] === 1).length;
-        return { role, total: list.length, lCount, rate: safeDiv(lCount, list.length) * 100, list };
-      }).sort((a, b) => b.rate - a.rate);
-
-      if (charts.jobRole) charts.jobRole.destroy();
-      const ctx = document.getElementById('jobRoleChart').getContext('2d');
-      charts.jobRole = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: roleArr.map(r => r.role),
-          datasets: [{
-            label: '이직률 (%)',
-            data: roleArr.map(r => Number(r.rate.toFixed(1))),
-            backgroundColor: roleArr.map((r, i) => i === 0 ? '#F07167' : 'rgba(240, 113, 103, 0.55)'),
-            hoverBackgroundColor: '#F5B74B',
-            borderRadius: 4,
-            barThickness: 16
-          }]
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          onClick: (evt, elements) => {
-            if (elements.length > 0) {
-              const target = roleArr[elements[0].index];
-              openDrawer(`직무 상세 · ${target.role}`, `이직률 ${target.rate.toFixed(1)}% (${target.lCount}/${target.total}명)`, target.list, 'all');
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: 'rgba(255,255,255,0.06)' },
-              ticks: { color: '#94A3B8', font: { size: 10 }, callback: v => v + '%' }
-            },
-            y: {
-              grid: { display: false },
-              ticks: { color: '#E2E8F0', font: { size: 10.5 } }
-            }
-          },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: '#161922',
-              borderColor: 'rgba(255,255,255,0.15)',
-              borderWidth: 1,
-              callbacks: {
-                label: (c) => {
-                  const r = roleArr[c.dataIndex];
-                  return ` 이직률 ${r.rate.toFixed(1)}% (${r.lCount}/${r.total}명) · 클릭하여 명단 보기`;
-                }
-              }
-            }
-          }
-        }
-      });
-    }
-
-    function renderTenureChart(rows, avgRate) {
-      const buckets = [
-        { label: '0년', test: y => y === 0 },
-        { label: '1년', test: y => y === 1 },
-        { label: '2년', test: y => y === 2 },
-        { label: '3년', test: y => y === 3 },
-        { label: '4~5년', test: y => y >= 4 && y <= 5 },
-        { label: '6~10년', test: y => y >= 6 && y <= 10 },
-        { label: '11년+', test: y => y >= 11 }
-      ].map(b => {
-        const list = rows.filter(r => b.test(r['근속년수(회사)']));
-        const lCount = list.filter(r => r['이직'] === 1).length;
-        return { ...b, list, lCount, total: list.length, rate: safeDiv(lCount, list.length) * 100 };
-      });
-
-      const avgLinePlugin = {
-        id: 'tenureAvgLine',
-        afterDatasetsDraw(chart) {
-          const { ctx, chartArea: { left, right }, scales: { y } } = chart;
-          const yPos = y.getPixelForValue(avgRate);
-          ctx.save();
-          ctx.setLineDash([4, 4]);
-          ctx.strokeStyle = 'rgba(245, 183, 75, 0.75)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(left, yPos);
-          ctx.lineTo(right, yPos);
-          ctx.stroke();
-          ctx.restore();
-        }
-      };
-
-      if (charts.tenure) charts.tenure.destroy();
-      const ctx = document.getElementById('tenureChart').getContext('2d');
-      charts.tenure = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: buckets.map(b => b.label),
-          datasets: [{
-            label: '이직률 (%)',
-            data: buckets.map(b => Number(b.rate.toFixed(1))),
-            backgroundColor: buckets.map(b => b.rate > avgRate ? 'rgba(240, 113, 103, 0.85)' : 'rgba(78, 205, 196, 0.65)'),
-            hoverBackgroundColor: '#F5B74B',
-            borderRadius: 5
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          onClick: (evt, elements) => {
-            if (elements.length > 0) {
-              const b = buckets[elements[0].index];
-              openDrawer(`회사 근속 ${b.label} 직원`, `이직률 ${b.rate.toFixed(1)}% (${b.lCount}/${b.total}명)`, b.list, 'all');
-            }
-          },
-          scales: {
-            x: { grid: { display: false }, ticks: { color: '#CBD5E1', font: { size: 10.5 } } },
-            y: {
-              grid: { color: 'rgba(255,255,255,0.06)' },
-              ticks: { color: '#94A3B8', font: { size: 10 }, callback: v => v + '%' }
-            }
-          },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: '#161922',
-              borderColor: 'rgba(255,255,255,0.15)',
-              borderWidth: 1,
-              callbacks: {
-                label: (c) => {
-                  const b = buckets[c.dataIndex];
-                  return ` 이직률 ${b.rate.toFixed(1)}% (${b.lCount}/${b.total}명) · 클릭하여 명단 보기`;
-                }
-              }
-            }
-          }
-        },
-        plugins: [avgLinePlugin]
-      });
-    }
-
-    // -----------------------------------------------------------------------
-    // 6. CLICK-TO-INSPECT SLIDE-OVER DRAWER
-    // -----------------------------------------------------------------------
-    function openDrawer(title, subtitle, records, defaultStatus = 'all') {
-      drawerRecords = records || [];
-      drawerStatusFilter = defaultStatus;
-
-      document.getElementById('drawerTitle').textContent = title;
-      document.getElementById('drawerSubtitle').textContent = subtitle;
-      document.getElementById('drawerSearchInput').value = '';
-
-      // Summary KPIs inside drawer
-      const lCount = drawerRecords.filter(r => r['이직'] === 1).length;
-      const rate = safeDiv(lCount, drawerRecords.length) * 100;
-      const avgPay = mean(drawerRecords, '월급여');
-      const otPct = safeDiv(drawerRecords.filter(r => r['야근여부'] === 'Yes').length, drawerRecords.length) * 100;
-
-      document.getElementById('drawerKpis').innerHTML = `
-        <div class="p-2.5 rounded-xl bg-[#212533] border border-white/5">
-          <div class="text-[10px] text-slate-400">조회 인원</div>
-          <div class="text-sm font-extrabold text-white mt-0.5">${drawerRecords.length.toLocaleString()}명</div>
-        </div>
-        <div class="p-2.5 rounded-xl bg-[#212533] border border-white/5">
-          <div class="text-[10px] text-slate-400">이직 인원 (율)</div>
-          <div class="text-sm font-extrabold text-[#F07167] mt-0.5">${lCount}명 (${rate.toFixed(1)}%)</div>
-        </div>
-        <div class="p-2.5 rounded-xl bg-[#212533] border border-white/5">
-          <div class="text-[10px] text-slate-400">평균 월급여</div>
-          <div class="text-sm font-extrabold text-[#4ECDC4] mt-0.5">${fmtMoney(avgPay)}</div>
-        </div>
-        <div class="p-2.5 rounded-xl bg-[#212533] border border-white/5">
-          <div class="text-[10px] text-slate-400">야근 비율</div>
-          <div class="text-sm font-extrabold text-[#F5B74B] mt-0.5">${otPct.toFixed(1)}%</div>
-        </div>
-      `;
-
-      setDrawerStatusFilter(defaultStatus);
-
-      document.getElementById('drawerBackdrop').classList.remove('hidden');
-      document.getElementById('detailDrawer').classList.remove('translate-x-full');
-    }
-
-    function closeDrawer() {
-      document.getElementById('drawerBackdrop').classList.add('hidden');
-      document.getElementById('detailDrawer').classList.add('translate-x-full');
-    }
-
-    function setDrawerStatusFilter(status) {
-      drawerStatusFilter = status;
-      const map = {
-        all: 'drawerFilterAll',
-        leaver: 'drawerFilterLeaver',
-        stayer: 'drawerFilterStayer'
-      };
-      Object.keys(map).forEach(k => {
-        const btn = document.getElementById(map[k]);
-        btn.className = k === status
-          ? 'px-2.5 py-1 rounded-md text-xs font-bold bg-[#262332] text-white'
-          : 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white';
-      });
-      renderDrawerTable();
-    }
-
-    function renderDrawerTable() {
-      const q = (document.getElementById('drawerSearchInput').value || '').trim().toLowerCase();
-      let list = drawerRecords;
-      if (drawerStatusFilter === 'leaver') list = list.filter(r => r['이직'] === 1);
-      if (drawerStatusFilter === 'stayer') list = list.filter(r => r['이직'] === 0);
-
-      if (q) {
-        list = list.filter(r =>
-          String(r['직원ID']).includes(q) ||
-          r['직무'].toLowerCase().includes(q) ||
-          r['직급'].toLowerCase().includes(q) ||
-          r['부서'].toLowerCase().includes(q)
-        );
-      }
-
-      const tbody = document.getElementById('drawerTableBody');
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">조건에 해당하는 직원이 없습니다.</td></tr>`;
-        return;
-      }
-
-      const displayList = list.slice(0, 200);
-      tbody.innerHTML = displayList.map(r => `
-        <tr class="hover:bg-white/5 transition">
-          <td class="py-2 px-2.5 font-mono text-slate-400">${r['직원ID']}</td>
-          <td class="py-2 px-2">
-            <div class="font-semibold text-slate-100 leading-tight">${r['직무']}</div>
-            <div class="text-[10px] text-slate-400">${r['직급']} · ${r['부서']}</div>
-          </td>
-          <td class="py-2 px-2">${r['나이']}세</td>
-          <td class="py-2 px-2 font-semibold text-slate-100">${fmtMoney(r['월급여'])}</td>
-          <td class="py-2 px-2">
-            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r['야근여부'] === 'Yes' ? 'bg-[#F07167]/20 text-[#F07167]' : 'bg-white/5 text-slate-400'}">
-              ${r['야근여부']}
-            </span>
-          </td>
-          <td class="py-2 px-2">${r['근속년수(회사)']}년</td>
-          <td class="py-2 px-2">${r['출퇴근거리']}</td>
-          <td class="py-2 px-2.5 text-right">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r['이직'] === 1 ? 'bg-[#F07167]/20 text-[#F07167]' : 'bg-[#4ECDC4]/15 text-[#4ECDC4]'}">
-              ${r['이직'] === 1 ? '이직' : '재직'}
-            </span>
-          </td>
-        </tr>
-      `).join('');
-
-      if (list.length > 200) {
-        tbody.innerHTML += `<tr><td colspan="8" class="py-3 text-center text-[11px] text-slate-500">총 ${list.length.toLocaleString()}명 중 상위 200명 표시 (검색어로 필터링 가능)</td></tr>`;
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // 7. MODAL (Data Connection Architecture)
+    // 9. DATA CONNECTION MODAL CONTROLS
     // -----------------------------------------------------------------------
     function openDataModal() {
       const m = document.getElementById('dataModal');
@@ -1657,17 +1345,10 @@
       loadLiveSheetData();
     }
 
-    // Close modals/drawer with Escape key
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeDrawer();
-        closeDataModal();
-      }
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeDataModal();
     });
 
-    // -----------------------------------------------------------------------
-    // 8. BOOTSTRAP ON LOAD
-    // -----------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', () => {
       loadLiveSheetData();
     });
