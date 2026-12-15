@@ -236,21 +236,8 @@
       </div>
     </header>
 
-    <!-- 2. 1-LINE CORE INSIGHT BANNER -->
-    <section class="mt-3 exec-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <span id="thesisDot" class="w-2.5 h-2.5 rounded-full bg-slate-200 shrink-0"></span>
-        <p id="thesisText" class="text-xs sm:text-sm font-semibold text-slate-100 leading-snug">
-          데이터를 분석하는 중...
-        </p>
-      </div>
-      <span id="hrSmallSampleBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/40 shrink-0">
-        ⚠️ n=63 (이직 12명) 소표본 주의
-      </span>
-    </section>
-
-    <!-- 3. MAIN 3-COLUMN PRESENTATION GRID -->
-    <div class="mt-3 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+    <!-- 2. MAIN 3-COLUMN PRESENTATION GRID -->
+    <div class="mt-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
 
       <!-- ================================================================= -->
       <!-- LEFT COLUMN (3 cols): SUMMARY (이직률 + 결혼/성별/야근 원그래프)   -->
@@ -269,6 +256,9 @@
               이직률 <span id="summaryCounts" class="text-[#F46B6B] font-bold">(이직 0 / 0명)</span>
             </div>
             <div id="summaryShareNote" class="text-[11px] text-slate-400 mt-0.5">전사 전체 기준</div>
+            <span id="hrSmallSampleBadge" class="hidden inline-block mt-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/40">
+              ⚠️ n=63 (이직 12명) 소표본 주의
+            </span>
           </div>
 
           <!-- Pie/Donut 1: 결혼 분포 -->
@@ -356,20 +346,12 @@
           <h2 class="text-xs sm:text-[13px] font-extrabold text-white">
             왜 떠나는가? 핵심 이직 촉발 요인
           </h2>
-          <div class="inline-flex rounded-lg bg-[#0B1220] p-0.5 border border-slate-700/80">
-            <button id="sortFixedBtn" onclick="setDriverSort('fixed')" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white transition cursor-pointer">
-              비교 고정
-            </button>
-            <button id="sortRankBtn" onclick="setDriverSort('rank')" class="px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer">
-              영향력 순
-            </button>
-          </div>
         </div>
 
         <div class="p-4 flex-1 flex flex-col justify-between gap-2.5">
           <div class="flex items-center justify-between text-[11px] text-slate-400">
             <span>조건 해당 vs 비해당 이직률 격차 (%p)</span>
-            <span class="text-[10px] text-amber-300 font-semibold">★ 부서 도드라진 요인 강조</span>
+            <span id="driverRuleBadge" class="text-[10px] text-amber-300 font-semibold">★ 전사 평균 초과 &amp; 유의 (p&lt;0.05)</span>
           </div>
 
           <div id="driverBarsWrap" class="space-y-2.5 flex-1 flex flex-col justify-center">
@@ -460,6 +442,7 @@
       { key: 'G45', label: 'G4~G5 리더', sub: '임원·관리', color: '#A78BFA', match: g => g === 'G4' || g === 'G5' }
     ];
 
+    // 7 actionable HR drivers: top 6 cross-department variance factors + company #1 baseline (overtime)
     const DRIVERS = [
       { key: 'overtime', label: '야근 과로', test: r => r['야근여부'] === 'Yes' },
       { key: 'lowPay', label: '저급여 (하위 25%)', test: r => r['월급여'] <= lowPayThreshold },
@@ -469,14 +452,6 @@
       { key: 'commute', label: '장거리 통근 (15+)', test: r => r['출퇴근거리'] >= 15 },
       { key: 'relation', label: '동료관계 불만', test: r => r['동료관계만족도'] <= 2 }
     ];
-
-    // Standout driver keys per department (data-verified)
-    const STANDOUT_DRIVERS = {
-      'ALL': ['overtime', 'lowPay', 'newMgr'],
-      'Sales': ['overtime', 'stock0', 'travel'],
-      'Research & Development': ['overtime', 'relation'],
-      'Human Resources': ['newMgr', 'commute', 'lowPay']
-    };
 
     const NUMERIC_COLS = [
       '직원ID', '나이', '출퇴근거리', '학력', '월급여',
@@ -490,7 +465,6 @@
     let lowPayThreshold = 2911;
     let selectedDept = 'ALL';
     let pictogramMode = 'scale'; // 'scale' (proportional human height) or 'tower' (isotype human towers)
-    let driverSort = 'fixed';    // 'fixed' or 'rank'
     let spotlightGrade = null;
 
     // -----------------------------------------------------------------------
@@ -639,12 +613,67 @@
       return deptKey === 'ALL' ? allEmployees : allEmployees.filter(r => r['부서'] === deptKey);
     }
 
+    // Exact two-sided Fisher's exact test p-value for a 2x2 contingency table
+    // Table: [[a (cond&leave), b (cond&stay)], [c (noCond&leave), d (noCond&stay)]]
+    function fisherExactPValue(a, b, c, d) {
+      const r1 = a + b;
+      const r2 = c + d;
+      const c1 = a + c;
+      const c2 = b + d;
+      const n = r1 + r2;
+      if (r1 === 0 || r2 === 0 || c1 === 0 || c2 === 0) return 1.0;
+
+      const logFact = new Float64Array(n + 1);
+      for (let i = 2; i <= n; i++) {
+        logFact[i] = logFact[i - 1] + Math.log(i);
+      }
+
+      const logChoose = (nn, kk) => logFact[nn] - logFact[kk] - logFact[nn - kk];
+      const denom = logChoose(n, c1);
+      const logProb = (k) => logChoose(r1, k) + logChoose(r2, c1 - k) - denom;
+
+      const pObs = Math.exp(logProb(a));
+      const kMin = Math.max(0, c1 - r2);
+      const kMax = Math.min(r1, c1);
+
+      let pSum = 0;
+      const eps = 1e-12;
+      for (let k = kMin; k <= kMax; k++) {
+        const pk = Math.exp(logProb(k));
+        if (pk <= pObs * (1 + eps)) {
+          pSum += pk;
+        }
+      }
+      return Math.min(1.0, pSum);
+    }
+
+    function fmtPValue(p) {
+      return p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(3)}`;
+    }
+
     function computeDriverImpact(rows, driver) {
       const yes = rows.filter(driver.test);
       const no = rows.filter(r => !driver.test(r));
-      const yesRate = safeDiv(yes.filter(r => r['이직'] === 1).length, yes.length) * 100;
-      const noRate = safeDiv(no.filter(r => r['이직'] === 1).length, no.length) * 100;
-      return { yesRate, noRate, yesCount: yes.length, noCount: no.length, diff: yesRate - noRate };
+      const yesLeavers = yes.filter(r => r['이직'] === 1).length;
+      const noLeavers = no.filter(r => r['이직'] === 1).length;
+      const yesRate = safeDiv(yesLeavers, yes.length) * 100;
+      const noRate = safeDiv(noLeavers, no.length) * 100;
+      const pValue = fisherExactPValue(
+        yesLeavers,
+        yes.length - yesLeavers,
+        noLeavers,
+        no.length - noLeavers
+      );
+      return {
+        yesRate,
+        noRate,
+        yesCount: yes.length,
+        noCount: no.length,
+        yesLeavers,
+        noLeavers,
+        pValue,
+        diff: yesRate - noRate
+      };
     }
 
     // Largest remainder method so 100-icon percentages always sum to exactly 100
@@ -728,20 +757,6 @@
       renderHumanPictogram(getDeptRows(selectedDept));
     }
 
-    function setDriverSort(mode) {
-      driverSort = mode;
-      const btnF = document.getElementById('sortFixedBtn');
-      const btnR = document.getElementById('sortRankBtn');
-      if (mode === 'fixed') {
-        btnF.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white transition cursor-pointer';
-        btnR.className = 'px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer';
-      } else {
-        btnR.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white transition cursor-pointer';
-        btnF.className = 'px-2 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-white transition cursor-pointer';
-      }
-      renderDriverBars(getDeptRows(selectedDept));
-    }
-
     function setSpotlightGrade(gradeKey) {
       spotlightGrade = gradeKey;
       document.querySelectorAll('.giant-figure-col, .tower-col').forEach(el => {
@@ -762,52 +777,13 @@
 
     function renderAll() {
       const rows = getDeptRows(selectedDept);
-      renderThesisBanner(rows);
       renderSummarySidebar(rows);
       renderHumanPictogram(rows);
       renderDriverBars(rows);
     }
 
     // -----------------------------------------------------------------------
-    // 5. CORE 1-LINE THESIS BANNER
-    // -----------------------------------------------------------------------
-    function renderThesisBanner(rows) {
-      const dot = document.getElementById('thesisDot');
-      const text = document.getElementById('thesisText');
-      const hrBadge = document.getElementById('hrSmallSampleBadge');
-      hrBadge.classList.add('hidden');
-
-      const leavers = rows.filter(r => r['이직'] === 1);
-      const stayers = rows.filter(r => r['이직'] === 0);
-
-      if (selectedDept === 'ALL') {
-        dot.style.backgroundColor = '#F1F5F9';
-        text.innerHTML = `같은 이직률이라도 <span class="text-[#F46B6B] font-bold">Sales</span>는 허리급(G2~G3)·장기보상 공백, <span class="text-[#2DD4BF] font-bold">R&amp;D</span>는 주니어(G1)·고성과자·동료관계, <span class="text-[#F5B74F] font-bold">HR</span>은 신규상사·장거리통근·급여격차가 핵심 원인입니다.`;
-      } else if (selectedDept === 'Sales') {
-        dot.style.backgroundColor = '#F46B6B';
-        const g23Pct = safeDiv(leavers.filter(r => r['직급'] === 'G2' || r['직급'] === 'G3').length, leavers.length) * 100;
-        const stockDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'stock0')).diff;
-        const travelDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'travel')).diff;
-        text.innerHTML = `<span class="text-[#F46B6B] font-extrabold">Sales (이직률 1위):</span> 이직자의 <strong class="text-white">${g23Pct.toFixed(1)}%가 G2~G3 허리급</strong>이며, 스톡옵션 미보유(<strong class="text-amber-300">+${stockDiff.toFixed(1)}%p</strong>)와 잦은 출장(<strong class="text-amber-300">+${travelDiff.toFixed(1)}%p</strong>)에 가장 민감합니다.`;
-      } else if (selectedDept === 'Research & Development') {
-        dot.style.backgroundColor = '#2DD4BF';
-        const g1Pct = safeDiv(leavers.filter(r => r['직급'] === 'G1').length, leavers.length) * 100;
-        const hpPct = safeDiv(leavers.filter(r => r['성과평가등급'] === 4).length, leavers.length) * 100;
-        const relDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'relation')).diff;
-        text.innerHTML = `<span class="text-[#2DD4BF] font-extrabold">R&amp;D (퇴사자 56.1% 차지):</span> <strong class="text-white">G1 주니어(${g1Pct.toFixed(1)}%)</strong>·<strong class="text-amber-300">고성과자(${hpPct.toFixed(1)}%)</strong> 유출이 집중되며, 3개 부서 중 유일하게 동료관계 불만(<strong class="text-[#2DD4BF]">+${relDiff.toFixed(1)}%p</strong>)이 작용합니다.`;
-      } else {
-        dot.style.backgroundColor = '#F5B74F';
-        hrBadge.classList.remove('hidden');
-        const g1Pct = safeDiv(leavers.filter(r => r['직급'] === 'G1').length, leavers.length) * 100;
-        const mgrDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'newMgr')).diff;
-        const distDiff = computeDriverImpact(rows, DRIVERS.find(d => d.key === 'commute')).diff;
-        const payGap = ((mean(leavers, '월급여') - mean(stayers, '월급여')) / mean(stayers, '월급여')) * 100;
-        text.innerHTML = `<span class="text-[#F5B74F] font-extrabold">HR (저연차 집중 이탈):</span> <strong class="text-white">G1(${g1Pct.toFixed(1)}%)</strong> 중심으로 신규 상사(<strong class="text-amber-300">+${mgrDiff.toFixed(1)}%p</strong>)·장거리 통근(<strong class="text-amber-300">+${distDiff.toFixed(1)}%p</strong>)·급여 격차(<strong class="text-[#F46B6B]">${payGap.toFixed(1)}%</strong>)가 도드라집니다.`;
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // 6. LEFT COLUMN: SUMMARY (이직률 + 결혼/성별/야근 원그래프 3종)
+    // 5. LEFT COLUMN: SUMMARY (이직률 + 결혼/성별/야근 원그래프 3종)
     // -----------------------------------------------------------------------
     function buildDonutSlices(rows, field, specs) {
       const total = rows.length;
@@ -841,6 +817,13 @@
         selectedDept === 'ALL'
           ? `전사 3개 부서 합계 · 재직 ${(total - leavers.length).toLocaleString()}명`
           : `전사 전체 이직자 중 ${shareOfAll.toFixed(1)}% 차지`;
+
+      const hrBadge = document.getElementById('hrSmallSampleBadge');
+      if (selectedDept === 'Human Resources') {
+        hrBadge.classList.remove('hidden');
+      } else {
+        hrBadge.classList.add('hidden');
+      }
 
       // 1) 결혼 분포 Donut
       const maritalSlices = buildDonutSlices(rows, '결혼여부', [
@@ -955,7 +938,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 7. CENTER HERO: PROPORTIONAL GIANT HUMANS & STACKED HUMAN TOWERS
+    // 6. CENTER HERO: PROPORTIONAL GIANT HUMANS & STACKED HUMAN TOWERS
     // -----------------------------------------------------------------------
     function giantHumanSvgMarkup(heightPx, color, gradId, isGhost) {
       const widthPx = Math.max(16, Math.round(heightPx * (64 / 120)));
@@ -1244,27 +1227,45 @@
     }
 
     // -----------------------------------------------------------------------
-    // 8. RIGHT COLUMN: CORE ATTRITION DRIVERS (핵심 이직 촉발 요인)
+    // 7. RIGHT COLUMN: CORE ATTRITION DRIVERS (핵심 이직 촉발 요인)
     // -----------------------------------------------------------------------
     function renderDriverBars(rows) {
       const wrap = document.getElementById('driverBarsWrap');
+      const ruleBadge = document.getElementById('driverRuleBadge');
       wrap.innerHTML = '';
 
-      const standouts = STANDOUT_DRIVERS[selectedDept] || [];
       const maxScale = 38; // %p scale
 
-      let items = DRIVERS.map(d => ({
+      // Precompute impact + Fisher's exact test p-value for every driver
+      const computed = DRIVERS.map(d => ({
         driver: d,
         cur: computeDriverImpact(rows, d),
-        ref: computeDriverImpact(allEmployees, d),
-        isStandout: standouts.includes(d.key)
+        ref: computeDriverImpact(allEmployees, d)
       }));
 
-      if (driverSort === 'rank') {
-        items.sort((a, b) => b.cur.diff - a.cur.diff);
+      // Option A automatic highlight rule:
+      // - Department view: exceeds company average (cur.diff > ref.diff) AND statistically significant (p < 0.05)
+      // - ALL view: top 3 statistically significant drivers (p < 0.05)
+      let allTopKeys = new Set();
+      if (selectedDept === 'ALL') {
+        ruleBadge.textContent = '★ 전사 상위 3개 요인 강조 (p<0.05)';
+        allTopKeys = new Set(
+          computed
+            .filter(it => it.cur.pValue < 0.05 && it.cur.diff > 0)
+            .sort((a, b) => b.cur.diff - a.cur.diff)
+            .slice(0, 3)
+            .map(it => it.driver.key)
+        );
+      } else {
+        ruleBadge.textContent = '★ 전사 평균 초과 & 유의 (p<0.05)';
       }
 
-      items.forEach(({ driver: d, cur, ref, isStandout }) => {
+      computed.forEach(({ driver: d, cur, ref }) => {
+        const isSig = cur.pValue < 0.05;
+        const isStandout = selectedDept === 'ALL'
+          ? allTopKeys.has(d.key)
+          : (cur.diff > ref.diff && isSig);
+
         const isNegative = cur.diff <= 0;
         const barWidthPct = isNegative ? 0 : Math.min(100, (cur.diff / maxScale) * 100);
         const refPosPct = Math.max(0, Math.min(100, (ref.diff / maxScale) * 100));
@@ -1278,20 +1279,25 @@
           isStandout ? 'standout-ring' : 'bg-[#0B1220]/55 border-slate-800/80 hover:border-slate-700'
         }`;
 
+        const sigText = isSig
+          ? `<span class="text-teal-300 font-bold">${fmtPValue(cur.pValue)} (통계적 유의)</span>`
+          : `<span class="text-slate-400 font-semibold">${fmtPValue(cur.pValue)} (비유의)</span>`;
+
         row.onmouseenter = e => showTooltip(e, `
           <div class="font-extrabold text-white mb-1">${d.label}</div>
-          <div class="text-slate-300">조건 해당 이직률: <strong class="text-[#F46B6B]">${cur.yesRate.toFixed(1)}%</strong> (${cur.yesCount}명)</div>
-          <div class="text-slate-300">조건 비해당 이직률: <strong class="text-[#2DD4BF]">${cur.noRate.toFixed(1)}%</strong> (${cur.noCount}명)</div>
+          <div class="text-slate-300">조건 해당 이직률: <strong class="text-[#F46B6B]">${cur.yesRate.toFixed(1)}%</strong> (${cur.yesLeavers}/${cur.yesCount}명)</div>
+          <div class="text-slate-300">조건 비해당 이직률: <strong class="text-[#2DD4BF]">${cur.noRate.toFixed(1)}%</strong> (${cur.noLeavers}/${cur.noCount}명)</div>
           <div class="text-slate-300 mt-1 pt-1 border-t border-slate-700">
             이직률 상승폭: <strong class="text-amber-300">${cur.diff >= 0 ? '+' : ''}${cur.diff.toFixed(1)}%p</strong>
             <span class="text-slate-400"> (전사 ${ref.diff >= 0 ? '+' : ''}${ref.diff.toFixed(1)}%p)</span>
           </div>
+          <div class="text-[11px] mt-0.5">Fisher 정확검정: ${sigText}</div>
         `);
         row.onmousemove = moveTooltip;
         row.onmouseleave = hideTooltip;
 
         let specialTag = '';
-        if (selectedDept === 'Research & Development' && d.key === 'relation') {
+        if (selectedDept === 'Research & Development' && d.key === 'relation' && isStandout) {
           specialTag = `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-teal-400/20 text-teal-300">유일 상승</span>`;
         } else if (isStandout && selectedDept !== 'ALL') {
           specialTag = `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300">핵심</span>`;
@@ -1328,7 +1334,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // 9. DATA CONNECTION MODAL CONTROLS
+    // 8. DATA CONNECTION MODAL CONTROLS
     // -----------------------------------------------------------------------
     function openDataModal() {
       const m = document.getElementById('dataModal');
